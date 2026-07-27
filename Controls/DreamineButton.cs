@@ -1370,29 +1370,29 @@ namespace Dreamine.UI.Wpf.Controls
 			if (d is not UIElement element) return;
 			if (GetIsHandlersHooked(d)) return;
 
-			element.AddHandler(UIElement.PreviewMouseUpEvent, new MouseButtonEventHandler((s, ev) =>
+			element.AddHandler(UIElement.PreviewMouseUpEvent, new MouseButtonEventHandler(async (s, ev) =>
 			{
-				TryExecuteCommand(d, "PreviewMouseUp", ev);
+				await TryExecuteCommandAsync(d, "PreviewMouseUp", ev);
 			}), true);
 
-			element.AddHandler(Control.MouseDoubleClickEvent, new MouseButtonEventHandler((s, ev) =>
+			element.AddHandler(Control.MouseDoubleClickEvent, new MouseButtonEventHandler(async (s, ev) =>
 			{
-				TryExecuteCommand(d, "MouseDoubleClick", ev);
+				await TryExecuteCommandAsync(d, "MouseDoubleClick", ev);
 			}), true);
 
-			element.AddHandler(UIElement.PreviewKeyUpEvent, new KeyEventHandler((s, ev) =>
+			element.AddHandler(UIElement.PreviewKeyUpEvent, new KeyEventHandler(async (s, ev) =>
 			{
-				TryExecuteCommand(d, "PreviewKeyUp", ev);
+				await TryExecuteCommandAsync(d, "PreviewKeyUp", ev);
 			}), true);
 
-			element.AddHandler(UIElement.TouchUpEvent, new EventHandler<TouchEventArgs>((s, ev) =>
+			element.AddHandler(UIElement.TouchUpEvent, new EventHandler<TouchEventArgs>(async (s, ev) =>
 			{
-				TryExecuteCommand(d, "TouchUp", ev);
+				await TryExecuteCommandAsync(d, "TouchUp", ev);
 			}));
 
-			element.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((s, ev) =>
+			element.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(async (s, ev) =>
 			{
-				TryExecuteCommand(d, "Click", ev);
+				await TryExecuteCommandAsync(d, "Click", ev);
 			}));
 
 			SetIsHandlersHooked(d, true);
@@ -1457,7 +1457,7 @@ namespace Dreamine.UI.Wpf.Controls
 		/// <para>This is an <see langword="async void"/> event handler, so callers cannot directly await execution exceptions.</para>
 		/// \endif
 		/// </remarks>
-		private static async void TryExecuteCommand(DependencyObject d, string eventName, RoutedEventArgs eventArgs)
+		private static async Task TryExecuteCommandAsync(DependencyObject d, string eventName, RoutedEventArgs eventArgs)
 		{
 			await Task.Yield();
 
