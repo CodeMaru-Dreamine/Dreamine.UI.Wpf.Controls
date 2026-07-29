@@ -85,6 +85,11 @@ jobs:
         shell: pwsh
         run: dotnet tool install --global dotnet-sonarscanner --version $env:SONAR_SCANNER_VERSION
 
+      - name: Install dotnet-coverage
+        if: env.SONAR_TOKEN != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        shell: pwsh
+        run: dotnet tool install --global dotnet-coverage
+
       - name: Align SonarCloud project settings
         if: env.SONAR_TOKEN != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         shell: pwsh
@@ -203,24 +208,28 @@ jobs:
           /d:sonar.projectBaseDir="${{ github.workspace }}\src\UI.Wpf.Controls"
           /d:sonar.scm.provider=git
           /d:sonar.sourceEncoding=UTF-8
-          /d:sonar.cs.opencover.reportsPaths="$env:RUNNER_TEMP\TestResults\**\coverage.opencover.xml"
+          /d:sonar.cs.vscoveragexml.reportsPaths="$env:RUNNER_TEMP\TestResults\coverage.xml"
           /d:sonar.cs.vstest.reportsPaths="$env:RUNNER_TEMP\TestResults\**\*.trx"
           /d:sonar.exclusions="**/bin/**,**/obj/**,**/TestResults/**,**/*.png,**/*.ico"
-          /d:sonar.coverage.exclusions="**/tests/**,**/CheckSelector/**,**/Controls/**,**/MessageBox/**,**/Navigation/**"
+          /d:sonar.coverage.exclusions="**/tests/**"
           /d:sonar.cpd.exclusions="**/tests/**,**/CheckSelector/**,**/Controls/**,**/MessageBox/**,**/Navigation/**"
 
       - name: Build and test
         shell: pwsh
-        run: >
-          dotnet test
-          src/UI.Wpf.Controls/tests/Dreamine.UI.Wpf.Controls.Tests/Dreamine.UI.Wpf.Controls.Tests.csproj
-          --no-restore
-          --configuration Release
-          -m:1
-          --collect:"XPlat Code Coverage"
-          --settings src/UI.Wpf.Controls/.github/coverlet.runsettings
-          --results-directory "$env:RUNNER_TEMP\TestResults"
-          --logger "trx;LogFileName=tests.trx"
+        run: |
+          if ($env:SONAR_TOKEN -ne '' -and ('${{ github.event_name }}' -ne 'pull_request' -or '${{ github.event.pull_request.head.repo.full_name }}' -eq '${{ github.repository }}')) {
+            $testCommand = "dotnet test src/UI.Wpf.Controls/tests/Dreamine.UI.Wpf.Controls.Tests/Dreamine.UI.Wpf.Controls.Tests.csproj --no-restore --configuration Release -m:1 --results-directory $env:RUNNER_TEMP\TestResults --logger `"trx;LogFileName=tests.trx`""
+            dotnet-coverage collect $testCommand -f xml -o "$env:RUNNER_TEMP\TestResults\coverage.xml"
+          }
+          else {
+            dotnet test `
+              src/UI.Wpf.Controls/tests/Dreamine.UI.Wpf.Controls.Tests/Dreamine.UI.Wpf.Controls.Tests.csproj `
+              --no-restore `
+              --configuration Release `
+              -m:1 `
+              --results-directory "$env:RUNNER_TEMP\TestResults" `
+              --logger "trx;LogFileName=tests.trx"
+          }
 
       - name: Pack
         shell: pwsh
