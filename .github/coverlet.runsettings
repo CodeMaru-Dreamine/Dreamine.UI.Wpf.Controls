@@ -5,9 +5,8 @@
       <DataCollector friendlyName="XPlat Code Coverage">
         <Configuration>
           <Format>opencover</Format>
-          <Include>[Dreamine.UI.Wpf.Controls]*</Include>
           <Exclude>[*.Tests]*</Exclude>
-          <ExcludeByFile>**/obj/**,**/bin/**,**/CheckSelector/**,**/Controls/**,**/MessageBox/**,**/Navigation/**</ExcludeByFile>
+          <ExcludeByFile>**/obj/**,**/bin/**,**/*.g.cs,**/*.g.i.cs,**/AssemblyInfo.cs</ExcludeByFile>
         </Configuration>
       </DataCollector>
     </DataCollectors>
