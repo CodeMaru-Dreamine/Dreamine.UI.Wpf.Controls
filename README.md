@@ -8,6 +8,22 @@
 
 # Dreamine.UI.Wpf.Controls
 
+[![CI](https://github.com/CodeMaru-Dreamine/Dreamine.UI.Wpf.Controls/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeMaru-Dreamine/Dreamine.UI.Wpf.Controls/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.UI.Wpf.Controls&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.UI.Wpf.Controls)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.UI.Wpf.Controls&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.UI.Wpf.Controls)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=CodeMaru-Dreamine_Dreamine.UI.Wpf.Controls&metric=coverage)](https://sonarcloud.io/summary/new_code?id=CodeMaru-Dreamine_Dreamine.UI.Wpf.Controls)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![.NET](https://img.shields.io/badge/.NET-8-512BD4)
+![WPF](https://img.shields.io/badge/WPF-0078D7)
+![Visual Studio](https://img.shields.io/badge/Visual%20Studio-2022%20%7C%202026-5C2D91)
+
+[![NuGet](https://img.shields.io/nuget/v/Dreamine.UI.Wpf.Controls.svg)](https://www.nuget.org/packages/Dreamine.UI.Wpf.Controls)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/Dreamine.UI.Wpf.Controls.svg)](https://www.nuget.org/packages/Dreamine.UI.Wpf.Controls)
+[![Docs](https://img.shields.io/badge/Docs-dreamine.kr-38BDF8)](https://dreamine.kr)
+[![Guide](https://img.shields.io/badge/Guide-dreamine.kr-38BDF8)](https://dreamine.kr)
+[![Playground](https://img.shields.io/badge/Playground-dreamine.kr-7C3AED)](https://dreamine.kr)
+[![Book](https://img.shields.io/badge/Book-Practical%20MVVM%20Architecture-black)](https://dreamine.kr)
+
 **Dreamine.UI.Wpf.Controls** provides the core set of custom WPF controls used across Dreamine-based applications.
 
 It includes interactive controls, navigation infrastructure, and view-switching utilities — all integrated with the Dreamine MVVM pattern.
