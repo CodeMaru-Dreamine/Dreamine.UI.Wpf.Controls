@@ -37,4 +37,16 @@ public sealed class ViewModelKeyCacheTests
 
         Assert.Empty(ViewModelKeyCache.IndexMap);
     }
+
+    [Fact]
+    public void GetOrIncrementRejectsNullAndOverflow()
+    {
+        ViewModelKeyCache.Reset();
+
+        Assert.Throws<ArgumentNullException>(() => ViewModelKeyCache.GetOrIncrement(null!));
+
+        ViewModelKeyCache.IndexMap["OverflowViewModel"] = long.MaxValue;
+        Assert.Throws<OverflowException>(
+            () => ViewModelKeyCache.GetOrIncrement("OverflowViewModel"));
+    }
 }
