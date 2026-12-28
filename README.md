@@ -3,7 +3,7 @@
 \brief Dreamine.UI.Wpf.Controls - Custom WPF control library for the Dreamine UI framework.
 \author Dreamine Core Team
 \date 2026-06-12
-\version 1.0.0
+\version 1.1.0
 -->
 
 # Dreamine.UI.Wpf.Controls
@@ -19,10 +19,10 @@
 
 [![NuGet](https://img.shields.io/nuget/v/Dreamine.UI.Wpf.Controls.svg)](https://www.nuget.org/packages/Dreamine.UI.Wpf.Controls)
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Dreamine.UI.Wpf.Controls.svg)](https://www.nuget.org/packages/Dreamine.UI.Wpf.Controls)
-[![Docs](https://img.shields.io/badge/Docs-dreamine.kr-38BDF8)](https://dreamine.kr)
-[![Guide](https://img.shields.io/badge/Guide-dreamine.kr-38BDF8)](https://dreamine.kr)
-[![Playground](https://img.shields.io/badge/Playground-dreamine.kr-7C3AED)](https://dreamine.kr)
-[![Book](https://img.shields.io/badge/Book-Practical%20MVVM%20Architecture-black)](https://dreamine.kr)
+[![Docs](https://img.shields.io/badge/Docs-dreamine.kr-38BDF8)](https://dreamine.kr/libraries?lang=en)
+[![Guide](https://img.shields.io/badge/Guide-dreamine.kr-38BDF8)](https://dreamine.kr/guide?lang=en)
+[![Playground](https://img.shields.io/badge/Playground-dreamine.kr-7C3AED)](https://dreamine.kr/playground?lang=en)
+[![Book](https://img.shields.io/badge/Book-MVVM%20Architecture-black)](https://bookk.co.kr/bookStore/69c0f1b41461ec1ae849a0f6)
 
 **Dreamine.UI.Wpf.Controls** provides the core set of custom WPF controls used across Dreamine-based applications.
 
@@ -31,6 +31,47 @@ It includes interactive controls, navigation infrastructure, and view-switching 
 [➡️ 한국어 문서 보기](./README_KO.md)
 
 ---
+
+## Install 1.1.0 and try it
+
+This branch targets net8.0-windows. Enable WPF in a Windows desktop application. This package requires Windows.
+
+Check that your configured source contains the version below. Before publication, use a local feed containing the build. The NuGet badge links to the published versions.
+
+```sh
+dotnet add package Dreamine.UI.Wpf.Controls --version 1.1.0
+```
+
+### Example
+
+```csharp
+using Dreamine.UI.Wpf.Controls.ViewRegion;
+
+internal static class Screen
+{
+    internal static bool Release(object model)
+    {
+        ViewSwitcher.RegisterViewModel("Orders", model);
+        return ViewSwitcher.UnregisterViewModel("Orders", model);
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    Desktop --> Controls --> Core
+    Controls --> WPF
+```
+
+### Upgrade and release notes
+
+Release static registrations when their owner closes. Passing the original instance protects a newer registration using the same key. Hiding a reusable screen only disconnects its visual bindings.
+
+No public member was removed. Check the following when migrating.
+
+### Troubleshooting
+
+Use qualified names for views in different features. When a popup stays open, check the exact registration key and the UI dispatcher.
 
 ## What this library solves
 

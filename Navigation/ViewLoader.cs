@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Navigation;
 using Dreamine.MVVM.Core;
+using Dreamine.MVVM.Core.DependencyInjection;
 using Dreamine.MVVM.ViewModels;
 
 namespace Dreamine.UI.Wpf.Controls.ViewRegion
@@ -28,8 +29,27 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// <para>Contains the loaded view, view-model type, and instance-identification metadata.</para>
 		/// \endif
 		/// </summary>
-		public class LoadedViewInfo
+		public class LoadedViewInfo : IDisposable
 		{
+			private IDisposable? _owned;
+
+			internal void Own(object model) => _owned = model as IDisposable;
+
+			/// <summary>Releases only a transient model created by this loader, never a DI-owned model.</summary>
+			public void Dispose()
+			{
+				Dispose(true);
+				GC.SuppressFinalize(this);
+			}
+
+			/// <summary>Releases the owned resources once, including after a failed attachment.</summary>
+			/// <param name="disposing">True when releasing managed resources.</param>
+			protected virtual void Dispose(bool disposing)
+			{
+				if (disposing)
+					System.Threading.Interlocked.Exchange(ref _owned, null)?.Dispose();
+			}
+
 			/// <summary>
 			/// \if KO
 			/// <para>호환성을 위한 사용자 컨트롤 래퍼를 가져오거나 설정합니다.</para>
@@ -121,89 +141,68 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// <para>Thrown when <paramref name="typeName"/> is <see langword="null"/>.</para>
 		/// \endif
 		/// </exception>
-		/// <exception cref="MissingMethodException">
+		/// <exception cref="InvalidOperationException">
 		/// \if KO
-		/// <para>비싱글톤 뷰 모델에 매개변수 없는 생성자가 없을 때 발생할 수 있습니다.</para>
+		/// <para>뷰 모델의 생성자 의존성을 해결할 수 없을 때 발생할 수 있습니다.</para>
 		/// \endif
 		/// \if EN
-		/// <para>May be thrown when a non-singleton view model has no parameterless constructor.</para>
+		/// <para>May be thrown when view-model constructor dependencies cannot be resolved.</para>
 		/// \endif
 		/// </exception>
 		public static LoadedViewInfo LoadViewWithViewModel(string typeName, bool useSingletonView)
 		{
+			ArgumentException.ThrowIfNullOrWhiteSpace(typeName);
 			// \brief Parse popup suffix
 			bool isPopup = typeName.EndsWith("_Popup", StringComparison.OrdinalIgnoreCase);
 			string actualTypeName = isPopup ? typeName[..^6] : typeName;
 
 			// \brief 1) Resolve View type
-			var viewType =
-				Type.GetType(actualTypeName, throwOnError: false, ignoreCase: true)
-				?? AppDomain.CurrentDomain.GetAssemblies()
-					.SelectManySafe(a => a.GetTypesSafe())
-					.FirstOrDefault(t =>
-						t.FullName?.Equals(actualTypeName, StringComparison.OrdinalIgnoreCase) == true ||
-						t.Name.Equals(actualTypeName.Split('.').Last(), StringComparison.OrdinalIgnoreCase));
+			var viewType = Type.GetType(actualTypeName, throwOnError: false, ignoreCase: true)
+				?? FindCandidate(new[] { actualTypeName }, static _ => true);
 
 			// \brief 2) Resolve ViewModel type (FIXED)
 			Type? viewModelType = ResolveViewModelType_Strict(actualTypeName, viewType);
 
-			// \brief ViewModel exists => reset DataContext strategy may differ
-			bool resetDataContext = viewModelType != null;
-
-			object? vmInstance = null;
-			string? uniqueKey = null;
-
-			// \brief 3) Create/Resolve ViewModel instance
-			if (viewModelType != null)
+			// Resolve the view first. A factory error must not allocate a transient model.
+			var framework = ResolveFrameworkElement(viewType, actualTypeName, viewModelType != null, out bool resolved);
+			var info = new LoadedViewInfo
 			{
-				if (useSingletonView)
-				{
-					vmInstance = DMContainer.Resolve(viewModelType) ?? Activator.CreateInstance(viewModelType);
-				}
-				else
-				{
-					// \brief Multi instance unique key
-					long typeIndex = ViewModelKeyCache.GetOrIncrement(typeName);
-					uniqueKey = $"{typeName}_{typeIndex:D2}";
-
-					vmInstance = Activator.CreateInstance(viewModelType);
-				}
-			}
-
-			// \brief 4) Create FrameworkElement
-			FrameworkElement framework = ResolveFrameworkElement(viewType, actualTypeName, resetDataContext);
-
-			// \brief 5) Apply DataContext when VM exists
-			if (vmInstance != null)
-			{
-				ApplyDataContext(framework, vmInstance);
-			}
-
-			// \brief 6) Ensure wrapper as UserControl
-			UserControl wrapper;
-			if (framework is UserControl uc)
-			{
-				wrapper = uc;
-			}
-			else
-			{
-				wrapper = new EmbeddedHostControl(framework);
-
-				// \note Ensure wrapper has same DataContext as the hosted framework
-				if (wrapper.DataContext == null)
-				{
-					wrapper.DataContext = framework.DataContext;
-				}
-			}
-
-			return new LoadedViewInfo
-			{
-				View = wrapper,
+				View = framework as UserControl ?? new EmbeddedHostControl(framework),
 				FrameworkView = framework,
 				ViewModelType = viewModelType,
-				IsPopup = isPopup,
-				UniqueKey = uniqueKey
+				IsPopup = isPopup
 			};
+
+			try
+			{
+				if (resolved && viewModelType != null)
+				{
+					object model;
+					if (useSingletonView)
+					{
+						model = DMContainer.Resolve(viewModelType);
+					}
+					else
+					{
+						model = new ConstructorActivator(new ConstructorSelector())
+							.CreateInstance(viewModelType, DMContainer.GetResolver());
+						info.Own(model);
+						info.UniqueKey = $"{typeName}_{ViewModelKeyCache.GetOrIncrement(typeName):D2}";
+					}
+					ApplyDataContext(framework, model);
+				}
+
+				if (info.View != framework && info.View.DataContext == null)
+					info.View.DataContext = framework.DataContext;
+
+				return info;
+			}
+			catch (Exception error)
+			{
+				try { info.Dispose(); }
+				catch (Exception cleanup) { error.Data["Dreamine.Wpf.Dispose"] = cleanup; }
+				throw;
+			}
 		}
 
 		/// <summary>
@@ -344,41 +343,38 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 				.Distinct(StringComparer.OrdinalIgnoreCase)
 				.ToList();
 
-			// \brief Search with strict filtering
-			foreach (var cand in candidates)
+			return FindCandidate(candidates, static t =>
+				t.IsClass && !t.IsAbstract && typeof(ViewModelBase).IsAssignableFrom(t));
+		}
+
+		// Search every qualified candidate before falling back to legacy short names.
+		// Avoid caching application types statically, so unloaded feature assemblies can be collected.
+		private static Type? FindCandidate(IReadOnlyList<string> candidates, Func<Type, bool> isEligible)
+		{
+			var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+			foreach (string name in candidates)
 			{
-				var t = AppDomain.CurrentDomain.GetAssemblies()
-					.SelectManySafe(a => a.GetTypesSafe())
-					.FirstOrDefault(x =>
-						x.FullName?.Equals(cand, StringComparison.OrdinalIgnoreCase) == true ||
-						x.Name.Equals(cand.Split('.').Last(), StringComparison.OrdinalIgnoreCase));
-
-				if (t == null)
+				if (!name.Contains('.')) continue;
+				foreach (var assembly in assemblies)
 				{
-					continue;
+					if (assembly.IsDynamic) continue;
+					Type? match = assembly.GetType(name, throwOnError: false, ignoreCase: true);
+					if (match != null && isEligible(match)) return match;
 				}
-
-				// \brief Must be a concrete class
-				if (!t.IsClass || t.IsAbstract)
-				{
-					continue;
-				}
-
-				// \brief Prevent selecting View type as ViewModel
-				if (typeof(FrameworkElement).IsAssignableFrom(t))
-				{
-					continue;
-				}
-
-				// \brief Strong filter: must be ViewModelBase (your framework)
-				if (!typeof(ViewModelBase).IsAssignableFrom(t))
-				{
-					continue;
-				}
-
-				return t;
 			}
 
+			var names = candidates.Select(name => name[(name.LastIndexOf('.') + 1)..])
+				.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+			var found = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+			foreach (Type type in assemblies.SelectManySafe(a => a.GetTypesSafe()))
+			{
+				if (!names.Contains(type.Name, StringComparer.OrdinalIgnoreCase) || !isEligible(type)) continue;
+				if (names[0].Equals(type.Name, StringComparison.OrdinalIgnoreCase)) return type;
+				found.TryAdd(type.Name, type);
+			}
+
+			foreach (var name in names)
+				if (found.TryGetValue(name, out var match)) return match;
 			return null;
 		}
 
@@ -406,6 +402,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// <para>The view type name used in diagnostic messages.</para>
 		/// \endif
 		/// </param>
+		/// <param name="resolved">False for a diagnostic placeholder.</param>
 		/// <param name="resetDataContext">
 		/// \if KO
 		/// <para>기존 데이터 컨텍스트를 제거하려면 <see langword="true"/>입니다.</para>
@@ -430,8 +427,9 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// <para>Creation failures are converted to an informational <see cref="TextBlock"/> rather than propagated.</para>
 		/// \endif
 		/// </remarks>
-		private static FrameworkElement ResolveFrameworkElement(Type? viewType, string typeName, bool resetDataContext) 
+		private static FrameworkElement ResolveFrameworkElement(Type? viewType, string typeName, bool resetDataContext, out bool resolved)
 		{
+			resolved = false;
 			if (viewType == null || viewType.IsAbstract)
 			{
 				return new TextBlock
@@ -441,35 +439,21 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 				};
 			}
 
-			object? instance = null;
-
-			// 1차: VsControls를 통한 생성 시도 (항상 새 인스턴스)
+			object instance;
 			try
 			{
 				instance = DMContainer.Resolve(viewType);
 			}
-			catch (Exception ex)
+			catch (Exception error)
 			{
-				System.Diagnostics.Debug.WriteLine($"[ViewLoader] VsContainer.Resolve 실패: {typeName} - {ex.Message}");
+				return new TextBlock
+				{
+					Text = $"[Resolve Failed: {typeName}] {error.Message}",
+					Margin = new Thickness(8)
+				};
 			}
 
-			// 2차: 컨테이너 생성 실패 시 Activator.CreateInstance로 폴백
-			if (instance == null)
-			{
-				try
-				{
-					instance = Activator.CreateInstance(viewType);
-				}
-				catch (Exception ex)
-				{
-					return new TextBlock
-					{
-						Text = $"[CreateInstance Failed: {typeName}] {ex.Message}",
-						Margin = new Thickness(8)
-					};
-				}
-			}
-
+			resolved = true;
 			switch (instance)
 			{
 				// --- UserControl 그대로 사용 ---
@@ -531,6 +515,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 							return host;
 						}
 
+						resolved = false;
 						return new TextBlock
 						{
 							Text = $"[Window has no Content: {typeName}]",
@@ -550,6 +535,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 
 				default:
 					{
+						resolved = false;
 						return new TextBlock
 						{
 							Text = $"[Unknown View Type: {viewType.FullName}]",

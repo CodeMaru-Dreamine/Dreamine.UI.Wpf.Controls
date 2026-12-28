@@ -55,6 +55,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// \endif
 		/// </summary>
 		private readonly Dictionary<string, Window> _popupWindows = new();
+		private readonly HashSet<Window> _finalClose = new();
 
 		/// <summary>
 		/// \if KO
@@ -198,14 +199,16 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 				?? loadedViewInfo.FrameworkView
 				?? throw new InvalidOperationException($"Popup view '{name}' could not be created.");
 
-			object? viewModel = view.DataContext;
-
-			if (!Application.Current.Dispatcher.CheckAccess())
+			if (!view.Dispatcher.CheckAccess())
 			{
-				Application.Current.Dispatcher.Invoke(() => CreatePopup(name, loadedViewInfo, popupWidth, popupHeight, centerOnScreen));
+				view.Dispatcher.Invoke(() => CreatePopup(name, loadedViewInfo, popupWidth, popupHeight, centerOnScreen));
 				return;
 			}
 
+			if (_popupWindows.TryGetValue(name, out var previous))
+				ClosePermanently(previous);
+
+			object? viewModel = view.DataContext;
 			var owner = Application.Current?.MainWindow;
 
 			Window popup;
@@ -336,42 +339,58 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 				popup.Closed += (_, _) => owner!.ContentRendered -= OnOwnerReady;
 			}
 
-			popup.Loaded += (s, e) => popup.Hide();
-			popup.Show();
-			ViewSwitcher.NotifyShown(name);
-
-			// 위치만 조정 (Owner는 다시 세팅하지 않음)
-			popup.IsVisibleChanged += (_, __) =>
+			popup.Loaded += (_, _) => popup.Hide();
+			popup.IsVisibleChanged += (_, _) =>
 			{
-				if (!popup.IsVisible)
-					return;
-
-				SetPopupPosition(popup, owner);
+				if (popup.IsVisible)
+					SetPopupPosition(popup, owner);
 			};
 
-			// 앱 종료 중이면 그냥 닫고, 평소엔 Hide 재사용
-			popup.Closing += (s, e) =>
+			popup.Closing += (_, e) =>
 			{
 				ViewSwitcher.NotifyHidden(name);
-
-				// Owner가 이미 죽었거나, 애플리케이션이 종료 진행 중이면 그냥 닫게 둠
 				var app = Application.Current;
-				bool ownerDead = owner == null || !owner.IsLoaded;
-				bool appShuttingDown = app is { ShutdownMode: ShutdownMode.OnExplicitShutdown } && app.MainWindow == null;
-
-				if (ownerDead || appShuttingDown)
-				{
-					// e.Cancel = false → 실제로 닫힘
+				if (_finalClose.Contains(popup) || owner == null || !owner.IsLoaded ||
+					(app is { ShutdownMode: ShutdownMode.OnExplicitShutdown } && app.MainWindow == null))
 					return;
-				}
 
-				// 정상 동작 중에는 닫지 않고 숨김
 				SetPopupPosition(popup, owner);
 				popup.Hide();
 				e.Cancel = true;
 			};
 
-			_popupWindows[name] = popup;
+			popup.Closed += (_, _) =>
+			{
+				if (_popupWindows.TryGetValue(name, out var current) && current == popup)
+					_popupWindows.Remove(name);
+				loadedViewInfo.Dispose();
+			};
+
+			_popupWindows.Add(name, popup);
+			try
+			{
+				popup.Show();
+				ViewSwitcher.NotifyShown(name);
+			}
+			catch (Exception error)
+			{
+				try { ClosePermanently(popup); }
+				catch (Exception cleanup) { error.Data["Dreamine.Wpf.Close"] = cleanup; }
+				throw;
+			}
+		}
+
+		internal void Release(string name, Window expected)
+		{
+			if (_popupWindows.TryGetValue(name, out var popup) && popup == expected)
+				ClosePermanently(popup);
+		}
+
+		private void ClosePermanently(Window popup)
+		{
+			if (!_finalClose.Add(popup)) return;
+			try { popup.Close(); }
+			finally { _finalClose.Remove(popup); }
 		}
 
 		/// <summary>
@@ -426,13 +445,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// </summary>
 		public void Clear()
 		{
-			foreach (var popup in _popupWindows.Values)
-			{
-				if (popup.IsVisible)
-					popup.Close();
-			}
-
-			_popupWindows.Clear();
+			CloseAll();
 		}
 
 		/// <summary>
@@ -513,10 +526,13 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// </summary>
 		public void CloseAll()
 		{
-			foreach (var popup in _popupWindows.Values)
-				popup.Close();
-
-			_popupWindows.Clear();
+			List<Exception>? errors = null;
+			foreach (var popup in _popupWindows.Values.ToArray())
+			{
+				try { ClosePermanently(popup); }
+				catch (Exception error) { (errors ??= new()).Add(error); }
+			}
+			if (errors != null) throw new AggregateException(errors);
 		}
 	}
 }
