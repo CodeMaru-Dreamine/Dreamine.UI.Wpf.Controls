@@ -1,0 +1,9 @@
+{
+  "Attributes": "d4051e68118a0c7bc13a731b528c5b91d9c9d656",
+  "Core": "69fe251f6dfd5d80e432f50c3fe6f7afa5ce7361",
+  "Interfaces": "52a2503b0b38fed961d824bcbabd3bb988d81f8c",
+  "Locators": "1f42a7ba3269bded1efeff7ca99b82028ef7d3fe",
+  "UI.Abstractions": "d8827aba41ffb8b553dfb782b2185c67f1c20472",
+  "UI.Wpf": "e10403c20372b964950728163a1f44043ff3e8bc",
+  "ViewModels": "de490a0494f1c1e5de78b3bd8a0c67b1cf0978fd"
+}
