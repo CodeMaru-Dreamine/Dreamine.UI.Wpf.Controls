@@ -58,30 +58,24 @@ namespace Dreamine.UI.Wpf.Controls
 		{
 			this.PreviewMouseDoubleClick += OnTabItemDoubleClick;
 
-			CloseTabCommand = new RelayCommand<TabItem>(tab =>
-			{
-				if (tab != null && Items.Contains(tab))
-				{
-					Items.Remove(tab);
-				}
-			});
+			CloseTabCommand = new RelayCommand<TabItem>(CloseRequested, CanClose);
+			Loaded += (_, _) => EnsureMenus();
+			ItemContainerGenerator.ItemsChanged += (_, _) => EnsureMenus();
+		}
 
-			Loaded += (s, e) =>
-			{
-				foreach (var tab in Items.OfType<VsTabItem>())
-				{
+		private void EnsureMenus()
+		{
+			foreach (var tab in Items.OfType<VsTabItem>())
+				if (tab.ContextMenu == null)
 					AttachContextMenu(tab);
-				}
+		}
 
-				ItemContainerGenerator.ItemsChanged += (s2, e2) =>
-				{
-					foreach (var item in Items.OfType<VsTabItem>())
-					{
-						if (item.ContextMenu == null)
-							AttachContextMenu(item);
-					}
-				};
-			};
+		private bool CanClose(TabItem tab) =>
+			tab != null && tab is not VsTabItem { IsClosable: false } && Items.Contains(tab);
+
+		private void CloseRequested(TabItem tab)
+		{
+			if (CanClose(tab)) RemoveTab(tab);
 		}
 
 		/// <summary>
@@ -137,28 +131,31 @@ namespace Dreamine.UI.Wpf.Controls
 		/// <para>The tab to receive the menu.</para>
 		/// \endif
 		/// </param>
-		private void AttachContextMenu(VsTabItem tab)
+		private static void AttachContextMenu(VsTabItem tab)
 		{
-			var menu = new ContextMenu();
-
+			var menu = new ContextMenu { PlacementTarget = tab };
 			var detach = new MenuItem { Header = "Detach Tab" };
-			detach.Click += (s, e) => DetachTab(tab);
+			detach.Click += OnDetachTabClick;
 
 			var close = new MenuItem { Header = "CloseAsync Tab" };
-			close.Click += (s, e) => RemoveTab(tab);
+			close.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding(nameof(VsTabItem.IsClosable))
+			{
+				Source = tab,
+				Mode = System.Windows.Data.BindingMode.OneWay
+			});
+			close.Click += OnCloseTabClick;
 
 			menu.Items.Add(detach);
 			menu.Items.Add(close);
-
-			tab.ContextMenu = menu;
+			tab.SetCurrentValue(ContextMenuProperty, menu);
 		}
 
 		/// <summary>
 		/// \if KO
-		/// <para>컨텍스트 메뉴의 닫기 요청을 처리하고 탭 콘텐츠가 해제 가능하면 해제합니다.</para>
+		/// <para>현재 탭 소유자에게 닫기 요청을 전달하고 콘텐츠 소유권을 보존합니다.</para>
 		/// \endif
 		/// \if EN
-		/// <para>Handles a context-menu close request and disposes tab content when disposable.</para>
+		/// <para>Routes a close request to the current owner without disposing caller-owned content.</para>
 		/// \endif
 		/// </summary>
 		/// <param name="sender">
@@ -177,19 +174,10 @@ namespace Dreamine.UI.Wpf.Controls
 		/// <para>The routed-event data.</para>
 		/// \endif
 		/// </param>
-		private void OnCloseTabClick(object sender, RoutedEventArgs e)
+		private static void OnCloseTabClick(object sender, RoutedEventArgs e)
 		{
-			if (TryGetTabItemFromContextMenu(sender, out var tab))
-			{
-				RemoveTab(tab);
-
-				if (tab.Content is IDisposable disposable)
-				{
-					disposable.Dispose();
-				}
-
-				tab.Content = null;
-			}
+			if (TryGetTabItemFromContextMenu(sender, out var tab) && tab.Parent is DreamineTabControl owner)
+				owner.CloseRequested(tab);
 		}
 
 		/// <summary>
@@ -242,12 +230,10 @@ namespace Dreamine.UI.Wpf.Controls
 		/// <para>The routed-event data.</para>
 		/// \endif
 		/// </param>
-		private void OnDetachTabClick(object sender, RoutedEventArgs e)
+		private static void OnDetachTabClick(object sender, RoutedEventArgs e)
 		{
-			if (TryGetTabItemFromContextMenu(sender, out var tab))
-			{
-				DetachTab(tab);
-			}
+			if (TryGetTabItemFromContextMenu(sender, out var tab) && tab.Parent is DreamineTabControl owner)
+				owner.DetachTab(tab);
 		}
 
 		/// <summary>
@@ -282,7 +268,7 @@ namespace Dreamine.UI.Wpf.Controls
 		/// <para><see langword="true"/> when a tab is found.</para>
 		/// \endif
 		/// </returns>
-		private bool TryGetTabItemFromContextMenu(object sender, out VsTabItem tab)
+		private static bool TryGetTabItemFromContextMenu(object sender, out VsTabItem tab)
 		{
 			tab = null!;
 
@@ -337,7 +323,7 @@ namespace Dreamine.UI.Wpf.Controls
 		/// <para>May be thrown by WPF when a traversed object is not a visual-tree object.</para>
 		/// \endif
 		/// </exception>
-		private T FindParent<T>(DependencyObject child) where T : DependencyObject
+		private static T FindParent<T>(DependencyObject child) where T : DependencyObject
 		{
 			while (child != null)
 			{
@@ -375,30 +361,37 @@ namespace Dreamine.UI.Wpf.Controls
 		/// </exception>
 		private void DetachTab(VsTabItem tab)
 		{
-			if (tab?.Content is not UIElement content)
+			if (tab?.Content is not UIElement content || !Items.Contains(tab))
 				return;
 
-			var header = tab.Header;
+			var header = tab.Header?.ToString() ?? string.Empty;
 			var icon = tab.Icon;
 			var isClosable = tab.IsClosable;
-
-			var floatWindow = new Window
+			var index = Items.IndexOf(tab);
+			var floating = new Window { Title = header, Width = 800, Height = 600, Icon = icon };
+			void Restore(object? sender, EventArgs e)
 			{
-				Title = header?.ToString(),
-				Content = content,
-				Width = 800,
-				Height = 600,
-				Icon = icon,
-			};
+				floating.Closed -= Restore;
+				floating.Content = null;
+				AddTab(header, content, icon, isClosable);
+			}
 
-			floatWindow.Closed += (s, e) =>
+			Items.RemoveAt(index);
+			try
 			{
-				// Restore tab when floating window is closed
-				AddTab(header?.ToString()!, content, icon, isClosable);
-			};
-
-			Items.Remove(tab);
-			floatWindow.Show();
+				tab.SetCurrentValue(ContentControl.ContentProperty, null);
+				floating.Content = content;
+				floating.Closed += Restore;
+				floating.Show();
+			}
+			catch
+			{
+				floating.Closed -= Restore;
+				floating.Content = null;
+				tab.SetCurrentValue(ContentControl.ContentProperty, content);
+				Items.Insert(Math.Min(index, Items.Count), tab);
+				throw;
+			}
 		}
 
 		/// <summary>

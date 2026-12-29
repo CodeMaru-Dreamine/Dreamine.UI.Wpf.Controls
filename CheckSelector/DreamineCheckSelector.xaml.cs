@@ -88,6 +88,7 @@ namespace Dreamine.UI.Wpf.Controls.VsCustomControls
 		public DreamineCheckSelector()
 		{
 			InitializeComponent();
+            ApplyGroup();
 
 			PART_CheckBox.Checked += (s, e) => OnCheckedChanged(true);
 			PART_CheckBox.Unchecked += (s, e) => OnCheckedChanged(false);
@@ -177,8 +178,25 @@ namespace Dreamine.UI.Wpf.Controls.VsCustomControls
             ValueChanged?.Invoke(this, new RoutedEventArgs());
 
             // MVVM Command 실행
-            if (Command?.CanExecute(this) == true)
-                Command.Execute(this);
+            var command = Command;
+            if (command?.CanExecute(this) == true && ReferenceEquals(command, Command))
+                command.Execute(this);
+        }
+
+        private static void OnGroupChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+            => ((DreamineCheckSelector)sender).ApplyGroup();
+
+        private void ApplyGroup()
+        {
+            if (PART_RadioLeft == null || PART_RadioRight == null)
+                return;
+
+            // Keep caption-based grouping for callers that did not supply GroupName.
+            var source = DependencyPropertyHelper.GetValueSource(this, GroupNameProperty);
+            var group = source.BaseValueSource == BaseValueSource.Default && !source.IsCurrent && !source.IsExpression
+                ? CheckText : GroupName;
+            PART_RadioLeft.SetCurrentValue(RadioButton.GroupNameProperty, group);
+            PART_RadioRight.SetCurrentValue(RadioButton.GroupNameProperty, group);
         }
 
 
@@ -266,7 +284,7 @@ namespace Dreamine.UI.Wpf.Controls.VsCustomControls
 		/// \endif
 		/// </summary>
 		public static readonly DependencyProperty CheckTextProperty =
-			DependencyProperty.Register(nameof(CheckText), typeof(string), typeof(DreamineCheckSelector), new PropertyMetadata("체크"));
+			DependencyProperty.Register(nameof(CheckText), typeof(string), typeof(DreamineCheckSelector), new PropertyMetadata("체크", OnGroupChanged));
 
 		/// <summary>
 		/// \if KO
@@ -341,7 +359,7 @@ namespace Dreamine.UI.Wpf.Controls.VsCustomControls
 		/// \endif
 		/// </summary>
 		public static readonly DependencyProperty GroupNameProperty =
-			DependencyProperty.Register(nameof(GroupName), typeof(string), typeof(DreamineCheckSelector), new PropertyMetadata("AxisSelectorGroup"));
+			DependencyProperty.Register(nameof(GroupName), typeof(string), typeof(DreamineCheckSelector), new PropertyMetadata("AxisSelectorGroup", OnGroupChanged));
 
 		/// <summary>
 		/// \if KO

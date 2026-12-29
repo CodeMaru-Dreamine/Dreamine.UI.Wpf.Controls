@@ -55,6 +55,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// \endif
 		/// </summary>
 		private readonly Dictionary<string, Window> _popupWindows = new();
+		private readonly Dictionary<Window, List<Exception>> _finalClose = new();
 
 		/// <summary>
 		/// \if KO
@@ -198,14 +199,16 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 				?? loadedViewInfo.FrameworkView
 				?? throw new InvalidOperationException($"Popup view '{name}' could not be created.");
 
-			object? viewModel = view.DataContext;
-
-			if (!Application.Current.Dispatcher.CheckAccess())
+			if (!view.Dispatcher.CheckAccess())
 			{
-				Application.Current.Dispatcher.Invoke(() => CreatePopup(name, loadedViewInfo, popupWidth, popupHeight, centerOnScreen));
+				view.Dispatcher.Invoke(() => CreatePopup(name, loadedViewInfo, popupWidth, popupHeight, centerOnScreen));
 				return;
 			}
 
+			if (_popupWindows.TryGetValue(name, out var previous))
+				ClosePermanently(name, previous);
+
+			object? viewModel = view.DataContext;
 			var owner = Application.Current?.MainWindow;
 
 			Window popup;
@@ -336,42 +339,82 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 				popup.Closed += (_, _) => owner!.ContentRendered -= OnOwnerReady;
 			}
 
-			popup.Loaded += (s, e) => popup.Hide();
-			popup.Show();
-			ViewSwitcher.NotifyShown(name);
-
-			// 위치만 조정 (Owner는 다시 세팅하지 않음)
-			popup.IsVisibleChanged += (_, __) =>
+			popup.Loaded += (_, _) => popup.Hide();
+			popup.IsVisibleChanged += (_, _) =>
 			{
-				if (!popup.IsVisible)
-					return;
-
-				SetPopupPosition(popup, owner);
+				if (popup.IsVisible)
+					SetPopupPosition(popup, owner);
 			};
 
-			// 앱 종료 중이면 그냥 닫고, 평소엔 Hide 재사용
-			popup.Closing += (s, e) =>
+			popup.Closing += (_, e) =>
 			{
-				ViewSwitcher.NotifyHidden(name);
-
-				// Owner가 이미 죽었거나, 애플리케이션이 종료 진행 중이면 그냥 닫게 둠
 				var app = Application.Current;
-				bool ownerDead = owner == null || !owner.IsLoaded;
-				bool appShuttingDown = app is { ShutdownMode: ShutdownMode.OnExplicitShutdown } && app.MainWindow == null;
-
-				if (ownerDead || appShuttingDown)
-				{
-					// e.Cancel = false → 실제로 닫힘
+				if (_finalClose.ContainsKey(popup) || owner == null || !owner.IsLoaded ||
+					(app is { ShutdownMode: ShutdownMode.OnExplicitShutdown } && app.MainWindow == null))
 					return;
-				}
 
-				// 정상 동작 중에는 닫지 않고 숨김
 				SetPopupPosition(popup, owner);
 				popup.Hide();
 				e.Cancel = true;
+				ViewSwitcher.NotifyHidden(name);
 			};
 
-			_popupWindows[name] = popup;
+			popup.Closed += (_, _) =>
+			{
+				if (_popupWindows.TryGetValue(name, out var current) && current == popup)
+					_popupWindows.Remove(name);
+				// Closing is cancellable. Only Closed ends ownership and can report a final hide.
+				var managed = _finalClose.TryGetValue(popup, out var failures);
+				failures ??= new List<Exception>();
+				try { ViewSwitcher.NotifyHidden(name); }
+				catch (Exception error) { failures.Add(error); }
+				try { loadedViewInfo.Dispose(); }
+				catch (Exception error) { failures.Add(error); }
+				if (!managed) ReportCloseFailures(failures);
+			};
+
+			_popupWindows.Add(name, popup);
+			try
+			{
+				popup.Show();
+				ViewSwitcher.NotifyShown(name);
+			}
+			catch (Exception error)
+			{
+				try { ClosePermanently(name, popup); }
+				catch (Exception cleanup) { error.Data["Dreamine.Wpf.Close"] = cleanup; }
+				throw;
+			}
+		}
+
+		internal void Release(string name, Window expected)
+		{
+			if (_popupWindows.TryGetValue(name, out var popup) && popup == expected)
+				ClosePermanently(name, popup);
+		}
+
+		private static void ReportCloseFailures(List<Exception> failures)
+		{
+			if (failures.Count == 1)
+				System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failures[0]);
+			if (failures.Count > 1)
+				throw new AggregateException(failures);
+		}
+
+		private void ClosePermanently(string name, Window popup)
+		{
+			var failures = new List<Exception>();
+			if (!_finalClose.TryAdd(popup, failures)) return;
+			try
+			{
+				popup.Close();
+				if (_popupWindows.TryGetValue(name, out var current) && current == popup)
+					throw new InvalidOperationException($"Closing popup '{name}' was cancelled.");
+			}
+			finally { _finalClose.Remove(popup); }
+
+			// Let WPF finish closing and fire other Closed listeners before reporting failures.
+			ReportCloseFailures(failures);
 		}
 
 		/// <summary>
@@ -426,13 +469,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// </summary>
 		public void Clear()
 		{
-			foreach (var popup in _popupWindows.Values)
-			{
-				if (popup.IsVisible)
-					popup.Close();
-			}
-
-			_popupWindows.Clear();
+			CloseAll();
 		}
 
 		/// <summary>
@@ -513,10 +550,13 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// </summary>
 		public void CloseAll()
 		{
-			foreach (var popup in _popupWindows.Values)
-				popup.Close();
-
-			_popupWindows.Clear();
+			List<Exception>? errors = null;
+			foreach (var (name, popup) in _popupWindows.ToArray())
+			{
+				try { ClosePermanently(name, popup); }
+				catch (Exception error) { (errors ??= new()).Add(error); }
+			}
+			if (errors != null) throw new AggregateException(errors);
 		}
 	}
 }

@@ -299,14 +299,17 @@ namespace Dreamine.UI.Wpf.Controls
 		/// </summary>
 		/// <remarks>
 		/// \if KO
-		/// <para>템플릿을 다시 적용할 때 이전 파트의 이벤트를 해제하지 않는 현재 동작을 유지합니다.</para>
+		/// <para>이전 파트의 이벤트를 해제하고 새 입력 상자에 한 번씩 연결합니다.</para>
 		/// \endif
 		/// \if EN
-		/// <para>Preserves the current behavior of not detaching events from previous parts when the template is reapplied.</para>
+		/// <para>Detaches previous parts before connecting the new inputs once.</para>
 		/// \endif
 		/// </remarks>
 		public override void OnApplyTemplate()
 		{
+			DetachInput(_hourBox);
+			DetachInput(_minBox);
+			DetachInput(_secBox);
 			base.OnApplyTemplate();
 
 			_hourBox = GetTemplateChild(PART_HourBox) as TextBox;
@@ -315,24 +318,9 @@ namespace Dreamine.UI.Wpf.Controls
 			_upButton = GetTemplateChild(PART_UpButton) as ButtonBase;
 			_downButton = GetTemplateChild(PART_DownButton) as ButtonBase;
 
-			if (_hourBox != null)
-			{
-				_hourBox.GotFocus += (_, __) => _activeBox = eFocusedBox.Hour;
-				_hourBox.LostFocus += HourBox_LostFocus;
-				_hourBox.PreviewKeyDown += HourBox_PreviewKeyDown;
-			}
-			if (_minBox != null)
-			{
-				_minBox.GotFocus += (_, __) => _activeBox = eFocusedBox.Minute;
-				_minBox.LostFocus += MinBox_LostFocus;
-				_minBox.PreviewKeyDown += MinBox_PreviewKeyDown;
-			}
-			if (_secBox != null)
-			{
-				_secBox.GotFocus += (_, __) => _activeBox = eFocusedBox.Second;
-				_secBox.LostFocus += SecBox_LostFocus;
-				_secBox.PreviewKeyDown += SecBox_PreviewKeyDown;
-			}
+			AttachInput(_hourBox);
+			AttachInput(_minBox);
+			AttachInput(_secBox);
 
 			if (_upButton != null)
 				_upButton.Command = UpCommand;
@@ -342,191 +330,35 @@ namespace Dreamine.UI.Wpf.Controls
 			UpdateTextBoxes();
 		}
 
-		/// <summary>
-		/// \if KO
-		/// <para>시간 입력 상자가 포커스를 잃으면 세 입력값을 <see cref="Time"/>에 반영합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Applies all three input values to <see cref="Time"/> when the hour box loses focus.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="sender">
-		/// \if KO
-		/// <para>이벤트를 발생시킨 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The event source.</para>
-		/// \endif
-		/// </param>
-		/// <param name="e">
-		/// \if KO
-		/// <para>포커스 손실 이벤트 데이터입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Focus-loss event data.</para>
-		/// \endif
-		/// </param>
-		private void HourBox_LostFocus(object sender, RoutedEventArgs e) => TryUpdateTimeFromBoxes();
-
-		/// <summary>
-		/// \if KO
-		/// <para>분 입력 상자가 포커스를 잃으면 세 입력값을 <see cref="Time"/>에 반영합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Applies all three input values to <see cref="Time"/> when the minute box loses focus.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="sender">
-		/// \if KO
-		/// <para>이벤트를 발생시킨 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The event source.</para>
-		/// \endif
-		/// </param>
-		/// <param name="e">
-		/// \if KO
-		/// <para>포커스 손실 이벤트 데이터입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Focus-loss event data.</para>
-		/// \endif
-		/// </param>
-		private void MinBox_LostFocus(object sender, RoutedEventArgs e) => TryUpdateTimeFromBoxes();
-
-		/// <summary>
-		/// \if KO
-		/// <para>초 입력 상자가 포커스를 잃으면 세 입력값을 <see cref="Time"/>에 반영합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Applies all three input values to <see cref="Time"/> when the second box loses focus.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="sender">
-		/// \if KO
-		/// <para>이벤트를 발생시킨 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The event source.</para>
-		/// \endif
-		/// </param>
-		/// <param name="e">
-		/// \if KO
-		/// <para>포커스 손실 이벤트 데이터입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Focus-loss event data.</para>
-		/// \endif
-		/// </param>
-		private void SecBox_LostFocus(object sender, RoutedEventArgs e) => TryUpdateTimeFromBoxes();
-
-		/// <summary>
-		/// \if KO
-		/// <para>시간 입력 상자에서 Enter 키를 누르면 현재 입력을 적용합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Applies the current input when Enter is pressed in the hour box.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="sender">
-		/// \if KO
-		/// <para>이벤트를 발생시킨 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The event source.</para>
-		/// \endif
-		/// </param>
-		/// <param name="e">
-		/// \if KO
-		/// <para>누른 키 정보입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Data describing the pressed key.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="NullReferenceException">
-		/// \if KO
-		/// <para><paramref name="e"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="e"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private void HourBox_PreviewKeyDown(object sender, KeyEventArgs e)
+		private void AttachInput(TextBox? box)
 		{
-			if (e.Key == Key.Enter) TryUpdateTimeFromBoxes();
+			if (box == null) return;
+			box.GotFocus += OnInputFocused;
+			box.LostFocus += OnInputLostFocus;
+			box.PreviewKeyDown += OnInputKeyDown;
 		}
 
-		/// <summary>
-		/// \if KO
-		/// <para>분 입력 상자에서 Enter 키를 누르면 현재 입력을 적용합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Applies the current input when Enter is pressed in the minute box.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="sender">
-		/// \if KO
-		/// <para>이벤트를 발생시킨 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The event source.</para>
-		/// \endif
-		/// </param>
-		/// <param name="e">
-		/// \if KO
-		/// <para>누른 키 정보입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Data describing the pressed key.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="NullReferenceException">
-		/// \if KO
-		/// <para><paramref name="e"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="e"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private void MinBox_PreviewKeyDown(object sender, KeyEventArgs e)
+		private void DetachInput(TextBox? box)
 		{
-			if (e.Key == Key.Enter) TryUpdateTimeFromBoxes();
+			if (box == null) return;
+			box.GotFocus -= OnInputFocused;
+			box.LostFocus -= OnInputLostFocus;
+			box.PreviewKeyDown -= OnInputKeyDown;
 		}
 
-		/// <summary>
-		/// \if KO
-		/// <para>초 입력 상자에서 Enter 키를 누르면 현재 입력을 적용합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Applies the current input when Enter is pressed in the second box.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="sender">
-		/// \if KO
-		/// <para>이벤트를 발생시킨 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The event source.</para>
-		/// \endif
-		/// </param>
-		/// <param name="e">
-		/// \if KO
-		/// <para>누른 키 정보입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Data describing the pressed key.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="NullReferenceException">
-		/// \if KO
-		/// <para><paramref name="e"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="e"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private void SecBox_PreviewKeyDown(object sender, KeyEventArgs e)
+		private void OnInputFocused(object sender, RoutedEventArgs e)
+		{
+			if (sender == _hourBox)
+				_activeBox = eFocusedBox.Hour;
+			else if (sender == _minBox)
+				_activeBox = eFocusedBox.Minute;
+			else if (sender == _secBox)
+				_activeBox = eFocusedBox.Second;
+		}
+
+		private void OnInputLostFocus(object sender, RoutedEventArgs e) => TryUpdateTimeFromBoxes();
+
+		private void OnInputKeyDown(object sender, KeyEventArgs e)
 		{
 			if (e.Key == Key.Enter) TryUpdateTimeFromBoxes();
 		}
@@ -555,7 +387,7 @@ namespace Dreamine.UI.Wpf.Controls
 			int m = Clamp(Parse(_minBox.Text), 0, 59);
 			int s = Clamp(Parse(_secBox.Text), 0, 59);
 
-			Time = new TimeSpan(h, m, s);
+			SetCurrentValue(TimeProperty, new TimeSpan(h, m, s));
 
 			UpdateTextBoxes();
 		}
@@ -665,17 +497,17 @@ namespace Dreamine.UI.Wpf.Controls
 			switch (_activeBox)
 			{
 				case eFocusedBox.Hour:
-					Time = new TimeSpan((Time.Hours + 1) % 24, Time.Minutes, Time.Seconds);
+					SetCurrentValue(TimeProperty, new TimeSpan((Time.Hours + 1) % 24, Time.Minutes, Time.Seconds));
 					break;
 				case eFocusedBox.Minute:
 					if (Time.Minutes == 59)
 					{
 						int newHour = (Time.Hours + 1) % 24;
-						Time = new TimeSpan(newHour, 0, Time.Seconds);
+						SetCurrentValue(TimeProperty, new TimeSpan(newHour, 0, Time.Seconds));
 					}
 					else
 					{
-						Time = new TimeSpan(Time.Hours, Time.Minutes + 1, Time.Seconds);
+						SetCurrentValue(TimeProperty, new TimeSpan(Time.Hours, Time.Minutes + 1, Time.Seconds));
 					}
 					break;
 				case eFocusedBox.Second:
@@ -688,11 +520,11 @@ namespace Dreamine.UI.Wpf.Controls
 							newMinute = 0;
 							newHour = (newHour + 1) % 24;
 						}
-						Time = new TimeSpan(newHour, newMinute, 0);
+						SetCurrentValue(TimeProperty, new TimeSpan(newHour, newMinute, 0));
 					}
 					else
 					{
-						Time = new TimeSpan(Time.Hours, Time.Minutes, Time.Seconds + 1);
+						SetCurrentValue(TimeProperty, new TimeSpan(Time.Hours, Time.Minutes, Time.Seconds + 1));
 					}
 					break;
 			}
@@ -727,17 +559,17 @@ namespace Dreamine.UI.Wpf.Controls
 			switch (_activeBox)
 			{
 				case eFocusedBox.Hour:
-					Time = new TimeSpan((Time.Hours + 23) % 24, Time.Minutes, Time.Seconds);
+					SetCurrentValue(TimeProperty, new TimeSpan((Time.Hours + 23) % 24, Time.Minutes, Time.Seconds));
 					break;
 				case eFocusedBox.Minute:
 					if (Time.Minutes == 0)
 					{
 						int newHour = (Time.Hours + 23) % 24;
-						Time = new TimeSpan(newHour, 59, Time.Seconds);
+						SetCurrentValue(TimeProperty, new TimeSpan(newHour, 59, Time.Seconds));
 					}
 					else
 					{
-						Time = new TimeSpan(Time.Hours, Time.Minutes - 1, Time.Seconds);
+						SetCurrentValue(TimeProperty, new TimeSpan(Time.Hours, Time.Minutes - 1, Time.Seconds));
 					}
 					break;
 				case eFocusedBox.Second:
@@ -754,11 +586,11 @@ namespace Dreamine.UI.Wpf.Controls
 						{
 							newMinute = newMinute - 1;
 						}
-						Time = new TimeSpan(newHour, newMinute, 59);
+						SetCurrentValue(TimeProperty, new TimeSpan(newHour, newMinute, 59));
 					}
 					else
 					{
-						Time = new TimeSpan(Time.Hours, Time.Minutes, Time.Seconds - 1);
+						SetCurrentValue(TimeProperty, new TimeSpan(Time.Hours, Time.Minutes, Time.Seconds - 1));
 					}
 					break;
 			}

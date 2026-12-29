@@ -109,11 +109,12 @@ namespace Dreamine.UI.Wpf.Controls.MessageBox
 			// 버튼 구성
 			SetupButtons(buttons);
 
-			if (enableDelaySeconds > 0)
-				_ = DisableButtonsAndEnableLaterAsync(enableDelaySeconds, _cts.Token);
+			var enabled = enableDelaySeconds > 0
+				? DisableButtonsAndEnableLaterAsync(enableDelaySeconds, _cts.Token)
+				: Task.CompletedTask;
 
 			if (autoClickTarget != MessageBoxResult.None && autoClickDelaySeconds > 0)
-				_ = StartAutoClickAsync(autoClickTarget, autoClickDelaySeconds, _cts.Token);
+				_ = StartAutoClickAsync(autoClickTarget, autoClickDelaySeconds, enabled, _cts.Token);
 		}
 
 		/// <summary>
@@ -242,10 +243,11 @@ namespace Dreamine.UI.Wpf.Controls.MessageBox
 		/// <para>A task representing the countdown and auto-click operation.</para>
 		/// \endif
 		/// </returns>
-		private async Task StartAutoClickAsync(MessageBoxResult target, int delaySeconds, CancellationToken ct = default)
+		/// <param name="enabled">Completion of the initial button delay.</param>
+		private async Task StartAutoClickAsync(MessageBoxResult target, int delaySeconds, Task enabled, CancellationToken ct = default)
 		{
 			var button = GetTargetButton(target);
-			if (button == null) return;
+			if (button == null || button.Visibility != Visibility.Visible) return;
 
 			string originalText = button.Content?.ToString() ?? "";
 
@@ -259,7 +261,8 @@ namespace Dreamine.UI.Wpf.Controls.MessageBox
 				catch (OperationCanceledException) { return; }
 			}
 
-			if (ct.IsCancellationRequested) return;
+			await enabled;
+			if (ct.IsCancellationRequested || button.Visibility != Visibility.Visible || !button.IsEnabled) return;
 			button.Content = originalText;
 
 			switch (target)

@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Forms;
-using System.Xml.Linq;
 using Dreamine.MVVM.Interfaces;
 
 namespace Dreamine.UI.Wpf.Controls.ViewRegion
@@ -210,12 +207,12 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 			if (!popupChange)
 			{
 				// CloseAsync popups only when caller indicates a non-popup-change flow.
-				foreach (var dlg in _popupWindows.Values)
+				foreach (var entry in _popupWindows)
 				{
-					if (dlg.IsVisible)
+					if (entry.Value.IsVisible)
 					{
-						NotifyHidden(_popupName);
-						dlg.Hide();
+						NotifyHidden(entry.Key);
+						entry.Value.Hide();
 					}
 				}
 			}
@@ -271,7 +268,32 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// \endif
 		/// </exception>
 		public static void RegisterViewModel(string viewName, object vm)
-			=> _viewModelRegistry[viewName] = vm;
+		{
+			lock (_viewModelRegistry)
+				_viewModelRegistry[viewName] = vm;
+		}
+
+		/// <summary>
+		/// Removes a registration on final close only if it still refers to this instance.
+		/// The caller retains ownership of the view model.
+		/// </summary>
+		/// <param name="viewName">The key supplied to RegisterViewModel.</param>
+		/// <param name="vm">The expected view model, compared by identity.</param>
+		/// <returns>True if this registration was removed.</returns>
+		public static bool UnregisterViewModel(string viewName, object vm)
+		{
+			lock (_viewModelRegistry)
+			{
+				return _viewModelRegistry.TryGetValue(viewName, out var current) &&
+					ReferenceEquals(current, vm) && _viewModelRegistry.Remove(viewName);
+			}
+		}
+
+		private static object? FindRegistration(string viewName)
+		{
+			lock (_viewModelRegistry)
+				return _viewModelRegistry.TryGetValue(viewName, out var model) ? model : null;
+		}
 
 		/// <summary>
 		/// \if KO
@@ -299,7 +321,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// </exception>
 		public static void NotifyShown(string viewName)
 		{
-			if (!_viewModelRegistry.TryGetValue(viewName, out var vm)) return;
+			var vm = FindRegistration(viewName);
 			if (vm is IActivatable act) act.Activate();
 			if (vm is IVisibilityAware vis) vis.OnShown();
 		}
@@ -330,7 +352,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 		/// </exception>
 		public static void NotifyHidden(string viewName)
 		{
-			if (!_viewModelRegistry.TryGetValue(viewName, out var vm)) return;
+			var vm = FindRegistration(viewName);
 			if (vm is IVisibilityAware vis) vis.OnHidden();
 			if (vm is IActivatable act) act.Deactivate();
 		}

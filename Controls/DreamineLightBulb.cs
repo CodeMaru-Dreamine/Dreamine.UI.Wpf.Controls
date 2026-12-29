@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
@@ -144,7 +145,7 @@ public class DreamineLightBulb : FrameworkElement
             new Pen(new SolidColorBrush(glassStroke), 4),
             glass);
 
-        var filamentGeometry = Geometry.Parse($"M {cx - d * .22:F1},{top + d * .56:F1} C {cx - d * .12:F1},{top + d * .38:F1} {cx - d * .02:F1},{top + d * .72:F1} {cx + d * .10:F1},{top + d * .53:F1} C {cx + d * .16:F1},{top + d * .44:F1} {cx + d * .21:F1},{top + d * .49:F1} {cx + d * .25:F1},{top + d * .55:F1}");
+        var filamentGeometry = Geometry.Parse(string.Create(CultureInfo.InvariantCulture, $"M {cx - d * .22:F1},{top + d * .56:F1} C {cx - d * .12:F1},{top + d * .38:F1} {cx - d * .02:F1},{top + d * .72:F1} {cx + d * .10:F1},{top + d * .53:F1} C {cx + d * .16:F1},{top + d * .44:F1} {cx + d * .21:F1},{top + d * .49:F1} {cx + d * .25:F1},{top + d * .55:F1}"));
         dc.DrawGeometry(null, new Pen(new SolidColorBrush(filament), 4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, filamentGeometry);
 
         var neckTop = top + d * .92;
@@ -207,15 +208,15 @@ public class DreamineLightBulb : FrameworkElement
     private static StreamGeometry CreateGlassGeometry(double cx, double top, double d)
     {
         var geometry = new StreamGeometry();
-        using var ctx = geometry.Open();
-
-        ctx.BeginFigure(new Point(cx, top + d * .02), true, true);
-        ctx.BezierTo(new Point(cx - d * .36, top + d * .02), new Point(cx - d * .52, top + d * .27), new Point(cx - d * .52, top + d * .54), true, false);
-        ctx.BezierTo(new Point(cx - d * .52, top + d * .74), new Point(cx - d * .35, top + d * .87), new Point(cx - d * .25, top + d * .96), true, false);
-        ctx.LineTo(new Point(cx + d * .25, top + d * .96), true, false);
-        ctx.BezierTo(new Point(cx + d * .35, top + d * .87), new Point(cx + d * .52, top + d * .74), new Point(cx + d * .52, top + d * .54), true, false);
-        ctx.BezierTo(new Point(cx + d * .52, top + d * .27), new Point(cx + d * .36, top + d * .02), new Point(cx, top + d * .02), true, false);
-
+        using (var ctx = geometry.Open())
+        {
+            ctx.BeginFigure(new Point(cx, top + d * .02), true, true);
+            ctx.BezierTo(new Point(cx - d * .36, top + d * .02), new Point(cx - d * .52, top + d * .27), new Point(cx - d * .52, top + d * .54), true, false);
+            ctx.BezierTo(new Point(cx - d * .52, top + d * .74), new Point(cx - d * .35, top + d * .87), new Point(cx - d * .25, top + d * .96), true, false);
+            ctx.LineTo(new Point(cx + d * .25, top + d * .96), true, false);
+            ctx.BezierTo(new Point(cx + d * .35, top + d * .87), new Point(cx + d * .52, top + d * .74), new Point(cx + d * .52, top + d * .54), true, false);
+            ctx.BezierTo(new Point(cx + d * .52, top + d * .27), new Point(cx + d * .36, top + d * .02), new Point(cx, top + d * .02), true, false);
+        }
         geometry.Freeze();
         return geometry;
     }

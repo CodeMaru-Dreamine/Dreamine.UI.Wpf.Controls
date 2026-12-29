@@ -58,7 +58,7 @@ namespace Dreamine.UI.Wpf.Controls
     ///    - Views created by Activator and can auto-wire design VM.
     /// </summary>
     [ContentProperty(nameof(Items))]
-    public class DreamineTabHost : ContentControl
+    public class DreamineTabHost : ContentControl, IDisposable
     {
         /// <summary>
         /// \if KO
@@ -143,6 +143,10 @@ namespace Dreamine.UI.Wpf.Controls
         /// \endif
         /// </summary>
         private bool _isSwitchScheduled;
+        private bool _disposed;
+        private Window? _owner;
+        private readonly List<ViewLoader.LoadedViewInfo> _loadedViews = new();
+        private readonly List<(string Name, Window Popup)> _popups = new();
 
         /// <summary>
         /// \if KO
@@ -251,7 +255,8 @@ namespace Dreamine.UI.Wpf.Controls
             ContentList = new ObservableCollection<string>();
 
             // \brief When XAML children change, re-init
-            Items.CollectionChanged += (_, __) => TryInitViews();
+            Items.CollectionChanged += OnItemsChanged;
+            Loaded += OnHostLoaded;
         }
 
         // =====================================================================
@@ -675,7 +680,7 @@ namespace Dreamine.UI.Wpf.Controls
         /// </summary>
         private void ScheduleSwitch()
         {
-            if (_isSwitchScheduled)
+            if (_disposed || _isSwitchScheduled)
             {
                 return;
             }
@@ -686,6 +691,7 @@ namespace Dreamine.UI.Wpf.Controls
             {
                 try
                 {
+                    if (_disposed) return;
                     if (IsInDesignMode())
                     {
                         UpdateVisibleViewDesign();
@@ -905,19 +911,87 @@ namespace Dreamine.UI.Wpf.Controls
         /// </summary>
         private void TryInitViews()
         {
-            // \brief Prepare container
+            if (_disposed) return;
             _containerGrid ??= new Grid();
             Content = _containerGrid;
+            ReleaseViews();
+            try { AttachViews(); }
+            catch (Exception error)
+            {
+                try { ReleaseViews(); }
+                catch (Exception cleanup) { error.Data["Dreamine.Wpf.Detach"] = cleanup; }
+                throw;
+            }
+        }
 
-            _containerGrid.Children.Clear();
+        private void OnItemsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs args)
+            => TryInitViews();
+
+        private void OnHostLoaded(object sender, RoutedEventArgs args)
+        {
+            var owner = Window.GetWindow(this);
+            if (owner == _owner) return;
+            if (_owner != null) _owner.Closed -= OnOwnerClosed;
+            _owner = owner;
+            if (_owner != null) _owner.Closed += OnOwnerClosed;
+        }
+
+        private void OnOwnerClosed(object? sender, EventArgs args) => Dispose();
+
+        /// <summary>
+        /// Ends this host lifetime. Temporary hide and unload do not end a lifetime.
+        /// Call when permanently removing a tab host before its owner window closes.
+        /// </summary>
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        /// <summary>Detaches callbacks and closes each owned view exactly once.</summary>
+        /// <param name="disposing">True when releasing managed resources.</param>
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!disposing || _disposed) return;
+            _disposed = true;
+            Loaded -= OnHostLoaded;
+            Items.CollectionChanged -= OnItemsChanged;
+            if (_owner != null) _owner.Closed -= OnOwnerClosed;
+            _owner = null;
+            ReleaseViews();
+        }
+
+        private void ReleaseViews()
+        {
+            List<Exception>? errors = null;
+            static void Release(Action action, ref List<Exception>? failures)
+            {
+                try { action(); }
+                catch (Exception error) { (failures ??= new()).Add(error); }
+            }
+
+            var views = _loadedViews.ToArray();
+            var popups = _popups.ToArray();
+            _loadedViews.Clear();
+            _popups.Clear();
+            foreach (var view in _views.Values)
+                view.IsVisibleChanged -= OnRootIsVisibleChanged;
+            _viewSwitcher = null;
             _views.Clear();
             _order.Clear();
             _currentView = null;
             _lastVisibilityState.Clear();
+            if (_containerGrid != null)
+                Release(_containerGrid.Children.Clear, ref errors);
+            foreach (var item in popups)
+                Release(() => _popupManager.Release(item.Name, item.Popup), ref errors);
+            foreach (var info in views)
+                Release(info.Dispose, ref errors);
+            if (errors != null) throw new AggregateException(errors);
+        }
 
-            // \brief Build pairs from:
-            //  1) Items (XAML children) if present
-            //  2) otherwise DP collections (ContentList/ContentTypeList)
+        private void AttachViews()
+        {
             var pairs = BuildPairsFromItemsOrDps();
 
             if (pairs.Count == 0)
@@ -937,6 +1011,7 @@ namespace Dreamine.UI.Wpf.Controls
             {
                 var result = ViewLoader.LoadViewWithViewModel(typeName, UseSingletonView);
 
+                _loadedViews.Add(result);
                 if (result.IsPopup)
                 {
                     string actualTypeName = typeName.EndsWith("_Popup", StringComparison.OrdinalIgnoreCase)
@@ -944,6 +1019,9 @@ namespace Dreamine.UI.Wpf.Controls
                         : typeName;
 
                     _popupManager.CreatePopup(actualTypeName, result);
+                    _loadedViews.Remove(result);
+                    if (_popupManager.Windows.TryGetValue(actualTypeName, out var popup))
+                        _popups.Add((actualTypeName, popup));
                     continue;
                 }
 

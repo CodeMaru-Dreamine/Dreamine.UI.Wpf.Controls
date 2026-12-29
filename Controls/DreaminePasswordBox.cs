@@ -260,7 +260,7 @@ namespace Dreamine.UI.Wpf.Controls
                 }
             };
 
-            _partPasswordBox.PasswordChanged += (s, e) => _passwordChangedHandler?.Invoke(s, e);
+            _partPasswordBox.PasswordChanged += _passwordChangedHandler;
 
             // \brief 컨트롤 클릭 시 내부 입력으로 포커스 이동 (UX)
             this.MouseDown += OnHostMouseDown;
@@ -277,9 +277,8 @@ namespace Dreamine.UI.Wpf.Controls
         /// </summary>
         private void DetachPartHandlers()
         {
-            // \note PasswordBox.PasswordChanged는 익명 람다로 직접 해제하기 어려우니
-            //       템플릿 재적용 시 새 PART로 갈아끼우는 패턴에서 “PART 캐시 교체”로 방어한다.
-            //       (현재 구조는 PART가 바뀌면 이전 PART는 UI 트리에서 떨어지므로 누적 영향이 크지 않음)
+            if (_partPasswordBox != null && _passwordChangedHandler != null)
+                _partPasswordBox.PasswordChanged -= _passwordChangedHandler;
 
             this.MouseDown -= OnHostMouseDown;
             this.GotKeyboardFocus -= OnHostGotKeyboardFocus;

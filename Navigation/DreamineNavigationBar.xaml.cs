@@ -136,85 +136,43 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 			}
 		}
 
-		/// <summary>
-		/// \if KO
-		/// <para>전역 입력 활동을 전달할 활성 탐색 모음 인스턴스를 보관합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Stores active navigation-bar instances that receive global input activity.</para>
-		/// \endif
-		/// </summary>
-		private static readonly HashSet<DreamineNavigationBar> _instances = new();
+		private Window? _owner;
+		private bool _attached;
+		private InputManager? _input;
 
-		/// <summary>
-		/// \if KO
-		/// <para>전역 입력 처리기가 이미 등록되었는지 나타냅니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Indicates whether the global input handler has already been registered.</para>
-		/// \endif
-		/// </summary>
-		private static volatile bool _isInputHooked = false;
-
-		/// <summary>
-		/// \if KO
-		/// <para>마우스·키보드·터치 활동을 감지하는 전역 입력 처리기를 한 번 등록합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Registers the global mouse, keyboard, and touch activity handler once.</para>
-		/// \endif
-		/// </summary>
-		private static void EnsureGlobalInputHook()
+		private void OnBarLoaded(object sender, RoutedEventArgs e)
 		{
-			if (_isInputHooked == false)
-			{
-				InputManager.Current.PreProcessInput += OnGlobalInputStatic;
-				_isInputHooked = true;
-			}
+			if (_attached) return;
+			_attached = true;
+			_owner = Window.GetWindow(this);
+			if (_owner != null)
+				_owner.Closed += OnOwnerClosed;
+			if (ButtonDatas != null)
+				ButtonDatas.CollectionChanged += ButtonDatas_CollectionChanged;
+			UpdateMarginAndAlignment();
+			ResetLogoutTimerIfNeeded();
 		}
 
-		/// <summary>
-		/// \if KO
-		/// <para>사용자 입력을 감지하면 자동 로그아웃이 활성화된 모든 인스턴스의 타이머를 재설정합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Resets timers for all instances with automatic logout enabled when user input is detected.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="sender">
-		/// \if KO
-		/// <para>입력 관리자 이벤트 발신자입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The input-manager event source.</para>
-		/// \endif
-		/// </param>
-		/// <param name="e">
-		/// \if KO
-		/// <para>준비 중인 입력 정보를 포함하는 데이터입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Data containing the staged input information.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="NullReferenceException">
-		/// \if KO
-		/// <para><paramref name="e"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="e"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static void OnGlobalInputStatic(object sender, PreProcessInputEventArgs e)
+		private void OnBarUnloaded(object sender, RoutedEventArgs e) => DetachBar();
+
+		private void OnOwnerClosed(object? sender, EventArgs e) => DetachBar();
+
+		private void DetachBar()
+		{
+			if (!_attached) return;
+			_attached = false;
+			if (_owner != null)
+				_owner.Closed -= OnOwnerClosed;
+			_owner = null;
+			if (ButtonDatas != null)
+				ButtonDatas.CollectionChanged -= ButtonDatas_CollectionChanged;
+			StopLogoutTimer();
+		}
+
+		private void OnGlobalInput(object sender, PreProcessInputEventArgs e)
 		{
 			if (e.StagingItem.Input is MouseEventArgs or KeyboardEventArgs or TouchEventArgs)
-			{
-				foreach (var nav in _instances)
-				{
-					if (nav.AutoLogoutTimeout > 0)
-						nav.InitializeOrResetLogoutTimer();
-				}
-			}
+				InitializeOrResetLogoutTimer();
 		}
 
 		/// <summary>
@@ -237,7 +195,7 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 		/// </summary>
 		private void ResetLogoutTimerIfNeeded()
 		{
-			if (AutoLogoutTimeout > 0)
+			if (_attached && AutoLogoutTimeout > 0)
 				InitializeOrResetLogoutTimer();
 			else
 				StopLogoutTimer();
@@ -251,28 +209,22 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 		/// <para>Creates or restarts the logout timer using the current timeout.</para>
 		/// \endif
 		/// </summary>
-		/// <exception cref="ArgumentOutOfRangeException">
-		/// \if KO
-		/// <para><see cref="AutoLogoutTimeout"/> 값으로 유효하지 않은 <see cref="TimeSpan"/>을 만들 때 발생할 수 있습니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>May be thrown when <see cref="AutoLogoutTimeout"/> cannot produce a valid <see cref="TimeSpan"/>.</para>
-		/// \endif
-		/// </exception>
+		/// <remarks>Only a loaded bar with a positive timeout monitors user input.</remarks>
 		public void InitializeOrResetLogoutTimer()
 		{
+			if (!_attached || AutoLogoutTimeout <= 0)
+				return;
+
+			if (_input == null)
+			{
+				_input = InputManager.Current;
+				_input.PreProcessInput += OnGlobalInput;
+			}
+
 			if (_logoutTimer == null)
 			{
-				_logoutTimer = new DispatcherTimer
-				{
-					Interval = TimeSpan.FromSeconds(AutoLogoutTimeout)
-				};
-				_logoutTimer.Tick += (s, e) =>
-				{
-					_logoutTimer.Stop();
-
-					OnAutoLogout();
-				};
+				_logoutTimer = new DispatcherTimer();
+				_logoutTimer.Tick += OnLogoutTick;
 			}
 
 			_logoutTimer.Stop();
@@ -290,7 +242,22 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 		/// </summary>
 		private void StopLogoutTimer()
 		{
-			_logoutTimer?.Stop();
+			if (_input != null)
+			{
+				_input.PreProcessInput -= OnGlobalInput;
+				_input = null;
+			}
+			if (_logoutTimer == null) return;
+			_logoutTimer.Stop();
+			_logoutTimer.Tick -= OnLogoutTick;
+			_logoutTimer = null;
+		}
+
+		private void OnLogoutTick(object? sender, EventArgs e)
+		{
+			if (!_attached || _logoutTimer == null || sender != _logoutTimer) return;
+			_logoutTimer.Stop();
+			OnAutoLogout();
 		}
 
 		/// <summary>
@@ -317,8 +284,9 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 					window.Hide();
 			}
 
-			foreach (var btn in ButtonDatas)
-				btn.Grade = 0;
+			if (ButtonDatas != null)
+				foreach (var btn in ButtonDatas)
+					btn.Grade = 0;
 
 			AutoLogoutOccurred?.Invoke(this, EventArgs.Empty);
 
@@ -411,19 +379,10 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 			InitializeComponent();
 
 			if (ButtonDatas == null)
-				ButtonDatas = new ObservableCollection<ButtonData>();
+				SetCurrentValue(ButtonDatasProperty, new ObservableCollection<ButtonData>());
 
-			EnsureGlobalInputHook();
-			_instances.Add(this);
-			Unloaded += (_, _) => _instances.Remove(this);
-
-			// Window.Closed 보장: Unloaded가 발생하지 않을 때도 GC 루트 제거
-			Loaded += (_, _) =>
-			{
-				var parentWindow = Window.GetWindow(this);
-				if (parentWindow != null)
-					parentWindow.Closed += (_, _) => _instances.Remove(this);
-			};
+			Loaded += OnBarLoaded;
+			Unloaded += OnBarUnloaded;
 		}
 
 		/// <summary>
@@ -478,7 +437,7 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 				nameof(ButtonDatas),
 				typeof(ObservableCollection<ButtonData>),
 				typeof(DreamineNavigationBar),
-				new PropertyMetadata(new ObservableCollection<ButtonData>(), OnButtonDatasChanged));
+				new PropertyMetadata(null, OnButtonDatasChanged));
 
 		/// <summary>
 		/// \if KO
@@ -511,7 +470,7 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 				if (e.OldValue is ObservableCollection<ButtonData> oldList)
 					oldList.CollectionChanged -= nav.ButtonDatas_CollectionChanged;
 
-				if (e.NewValue is ObservableCollection<ButtonData> newList)
+				if (nav._attached && e.NewValue is ObservableCollection<ButtonData> newList)
 					newList.CollectionChanged += nav.ButtonDatas_CollectionChanged;
 
 				nav.UpdateMarginAndAlignment();
@@ -712,7 +671,7 @@ namespace Dreamine.UI.Wpf.Controls.Navigation
 
 			foreach (var nav in navBars)
 			{
-				if (!nav.ButtonDatas.Contains(clickedButton))
+				if (nav.ButtonDatas == null || !nav.ButtonDatas.Contains(clickedButton))
 					continue;
 
 				foreach (var btn in nav.ButtonDatas)

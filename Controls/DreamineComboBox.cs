@@ -213,66 +213,6 @@ namespace Dreamine.UI.Wpf.Controls
 
 		/// <summary>
 		/// \if KO
-		/// <para>드롭다운 닫힘 처리기의 중복 구독을 방지하는 내부 연결 속성입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Identifies the internal attached flag that prevents duplicate drop-down-closed subscriptions.</para>
-		/// \endif
-		/// </summary>
-		private static readonly DependencyProperty IsDropDownClosedHookedProperty =
-			DependencyProperty.RegisterAttached(
-				"IsDropDownClosedHooked",
-				typeof(bool),
-				typeof(DreamineComboBox),
-				new PropertyMetadata(false));
-
-		/// <summary>
-		/// \if KO
-		/// <para>언로드 처리기의 중복 구독을 방지하는 내부 연결 속성입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Identifies the internal attached flag that prevents duplicate unloaded-handler subscriptions.</para>
-		/// \endif
-		/// </summary>
-		private static readonly DependencyProperty IsUnloadedHookedProperty =
-			DependencyProperty.RegisterAttached(
-				"IsUnloadedHooked",
-				typeof(bool),
-				typeof(DreamineComboBox),
-				new PropertyMetadata(false));
-
-		/// <summary>
-		/// \if KO
-		/// <para>나중에 해제할 드롭다운 닫힘 처리기를 보관하는 내부 연결 속성입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Identifies the internal attached property that stores the drop-down-closed handler for later removal.</para>
-		/// \endif
-		/// </summary>
-		private static readonly DependencyProperty DropDownClosedHandlerProperty =
-			DependencyProperty.RegisterAttached(
-				"DropDownClosedHandler",
-				typeof(EventHandler),
-				typeof(DreamineComboBox),
-				new PropertyMetadata(null));
-
-		/// <summary>
-		/// \if KO
-		/// <para>언로드 처리기 인스턴스를 보관하는 내부 연결 속성입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Identifies the internal attached property that stores the unloaded-handler instance.</para>
-		/// \endif
-		/// </summary>
-		private static readonly DependencyProperty UnloadedHandlerProperty =
-			DependencyProperty.RegisterAttached(
-				"UnloadedHandler",
-				typeof(RoutedEventHandler),
-				typeof(DreamineComboBox),
-				new PropertyMetadata(null));
-
-		/// <summary>
-		/// \if KO
 		/// <para>라우트 이벤트 처리기 연결 여부를 가져옵니다.</para>
 		/// \endif
 		/// \if EN
@@ -337,274 +277,6 @@ namespace Dreamine.UI.Wpf.Controls
 		/// \endif
 		/// </exception>
 		private static void SetIsHandlersHooked(DependencyObject o, bool v) => o.SetValue(IsHandlersHookedProperty, v);
-
-		/// <summary>
-		/// \if KO
-		/// <para>드롭다운 닫힘 처리기 연결 여부를 가져옵니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Gets whether the drop-down-closed handler is connected.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>상태를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the state.</para>
-		/// \endif
-		/// </param>
-		/// <returns>
-		/// \if KO
-		/// <para>연결 여부입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The connection state.</para>
-		/// \endif
-		/// </returns>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static bool GetIsDropDownClosedHooked(DependencyObject o) => (bool)o.GetValue(IsDropDownClosedHookedProperty);
-		/// <summary>
-		/// \if KO
-		/// <para>드롭다운 닫힘 처리기 연결 여부를 설정합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Sets whether the drop-down-closed handler is connected.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>상태를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the state.</para>
-		/// \endif
-		/// </param>
-		/// <param name="v">
-		/// \if KO
-		/// <para>설정할 상태입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The state to set.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static void SetIsDropDownClosedHooked(DependencyObject o, bool v) => o.SetValue(IsDropDownClosedHookedProperty, v);
-
-		/// <summary>
-		/// \if KO
-		/// <para>언로드 처리기 연결 여부를 가져옵니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Gets whether the unloaded handler is connected.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>상태를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the state.</para>
-		/// \endif
-		/// </param>
-		/// <returns>
-		/// \if KO
-		/// <para>연결 여부입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The connection state.</para>
-		/// \endif
-		/// </returns>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static bool GetIsUnloadedHooked(DependencyObject o) => (bool)o.GetValue(IsUnloadedHookedProperty);
-		/// <summary>
-		/// \if KO
-		/// <para>언로드 처리기 연결 여부를 설정합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Sets whether the unloaded handler is connected.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>상태를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the state.</para>
-		/// \endif
-		/// </param>
-		/// <param name="v">
-		/// \if KO
-		/// <para>설정할 상태입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The state to set.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static void SetIsUnloadedHooked(DependencyObject o, bool v) => o.SetValue(IsUnloadedHookedProperty, v);
-
-		/// <summary>
-		/// \if KO
-		/// <para>해제에 사용할 드롭다운 닫힘 처리기를 저장합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Stores the drop-down-closed handler used for later removal.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>처리기를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the handler.</para>
-		/// \endif
-		/// </param>
-		/// <param name="h">
-		/// \if KO
-		/// <para>저장할 처리기이며 제거 시 <see langword="null"/>입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The handler to store, or <see langword="null"/> when clearing it.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static void SetDropDownClosedHandler(DependencyObject o, EventHandler? h) => o.SetValue(DropDownClosedHandlerProperty, h);
-		/// <summary>
-		/// \if KO
-		/// <para>저장된 드롭다운 닫힘 처리기를 가져옵니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Gets the stored drop-down-closed handler.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>처리기를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the handler.</para>
-		/// \endif
-		/// </param>
-		/// <returns>
-		/// \if KO
-		/// <para>저장된 처리기이며 없으면 <see langword="null"/>입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The stored handler, or <see langword="null"/> if absent.</para>
-		/// \endif
-		/// </returns>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static EventHandler? GetDropDownClosedHandler(DependencyObject o) => (EventHandler?)o.GetValue(DropDownClosedHandlerProperty);
-
-		/// <summary>
-		/// \if KO
-		/// <para>언로드 처리기를 저장합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Stores the unloaded handler.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>처리기를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the handler.</para>
-		/// \endif
-		/// </param>
-		/// <param name="h">
-		/// \if KO
-		/// <para>저장할 처리기입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The handler to store.</para>
-		/// \endif
-		/// </param>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static void SetUnloadedHandler(DependencyObject o, RoutedEventHandler? h) => o.SetValue(UnloadedHandlerProperty, h);
-		/// <summary>
-		/// \if KO
-		/// <para>저장된 언로드 처리기를 가져옵니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Gets the stored unloaded handler.</para>
-		/// \endif
-		/// </summary>
-		/// <param name="o">
-		/// \if KO
-		/// <para>처리기를 소유한 객체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The object that owns the handler.</para>
-		/// \endif
-		/// </param>
-		/// <returns>
-		/// \if KO
-		/// <para>저장된 처리기이며 없으면 <see langword="null"/>입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>The stored handler, or <see langword="null"/> if absent.</para>
-		/// \endif
-		/// </returns>
-		/// <exception cref="ArgumentNullException">
-		/// \if KO
-		/// <para><paramref name="o"/>가 <see langword="null"/>일 때 발생합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Thrown when <paramref name="o"/> is <see langword="null"/>.</para>
-		/// \endif
-		/// </exception>
-		private static RoutedEventHandler? GetUnloadedHandler(DependencyObject o) => (RoutedEventHandler?)o.GetValue(UnloadedHandlerProperty);
 
 		#endregion
 
@@ -956,45 +628,33 @@ namespace Dreamine.UI.Wpf.Controls
 					TryExecuteCommand(d, s, "SelectionChanged", ev);
 				}), true);
 
+				if (element is ComboBox combo)
+				{
+					combo.Loaded += OnSelectorLoaded;
+					combo.Unloaded += OnSelectorUnloaded;
+					combo.DropDownClosed += OnSelectorClosed;
+				}
+
 				SetIsHandlersHooked(d, true);
 			}
+		}
 
-			// \brief Unloaded 훅도 1회만 (DropDownClosed 해제용)
-			if (d is FrameworkElement fe && !GetIsUnloadedHooked(d))
-			{
-				RoutedEventHandler unloadedHandler = (_, __) =>
-				{
-					// \brief DropDownClosed 구독 해제
-					if (d is ComboBox combo)
-					{
-						var h = GetDropDownClosedHandler(d);
-						if (h != null)
-						{
-							combo.DropDownClosed -= h;
-							SetDropDownClosedHandler(d, null);
-						}
-					}
+		private static void OnSelectorLoaded(object sender, RoutedEventArgs e)
+		{
+			var combo = (ComboBox)sender;
+			combo.DropDownClosed -= OnSelectorClosed;
+			combo.DropDownClosed += OnSelectorClosed;
+		}
 
-					SetIsDropDownClosedHooked(d, false);
-				};
+		private static void OnSelectorUnloaded(object sender, RoutedEventArgs e)
+		{
+			((ComboBox)sender).DropDownClosed -= OnSelectorClosed;
+		}
 
-				fe.Unloaded += unloadedHandler;
-				SetUnloadedHandler(d, unloadedHandler);
-				SetIsUnloadedHooked(d, true);
-			}
-
-			// \brief DropDownClosed는 ComboBox 이벤트 -> 중복 구독 방지 + 해제 가능하게 저장
-			if (d is ComboBox comboBox && !GetIsDropDownClosedHooked(d))
-			{
-				EventHandler handler = (s, ev) =>
-				{
-					TryExecuteCommand(d, s, "DropDownClosed", ev);
-				};
-
-				comboBox.DropDownClosed += handler;
-				SetDropDownClosedHandler(d, handler);
-				SetIsDropDownClosedHooked(d, true);
-			}
+		private static void OnSelectorClosed(object? sender, EventArgs e)
+		{
+			if (sender is ComboBox combo)
+				TryExecuteCommand(combo, combo, "DropDownClosed", e);
 		}
 
 		#endregion

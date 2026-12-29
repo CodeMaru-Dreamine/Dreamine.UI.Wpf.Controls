@@ -40,7 +40,6 @@
             Margin="2,2,0,0"
             Content="{Binding LeftRadioText, RelativeSource={RelativeSource AncestorType=UserControl}}"
             FontSize="11"
-            GroupName="{Binding CheckText, RelativeSource={RelativeSource AncestorType=UserControl}}"
             IsChecked="{Binding IsLeftChecked, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
             Visibility="{Binding IsChecked, ElementName=PART_CheckBox, Converter={StaticResource BoolToVisibility}}" />
 
@@ -52,7 +51,6 @@
             Margin="2,2,0,0"
             Content="{Binding RightRadioText, RelativeSource={RelativeSource AncestorType=UserControl}}"
             FontSize="11"
-            GroupName="{Binding CheckText, RelativeSource={RelativeSource AncestorType=UserControl}}"
             IsChecked="{Binding IsRightChecked, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
             Visibility="{Binding IsChecked, ElementName=PART_CheckBox, Converter={StaticResource BoolToVisibility}}" />
 
