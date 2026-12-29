@@ -40,6 +40,14 @@ jobs:
           persist-credentials: false
           sparse-checkout: .github/nuget
 
+      - name: Check out WPF theme resources for the control tests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CodeMaru-Dreamine/Dreamine.UI.Wpf.Themes
+          ref: 90638fba2b335e4e68e7c193d5715dcd64319aef
+          path: src/UI.Wpf.Themes
+          persist-credentials: false
+
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
