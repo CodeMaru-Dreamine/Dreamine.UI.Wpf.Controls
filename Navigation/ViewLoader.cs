@@ -347,11 +347,8 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 				t.IsClass && !t.IsAbstract && typeof(ViewModelBase).IsAssignableFrom(t));
 		}
 
-		// Search every qualified candidate before falling back to legacy short names.
-		// Avoid caching application types statically, so unloaded feature assemblies can be collected.
-		private static Type? FindCandidate(IReadOnlyList<string> candidates, Func<Type, bool> isEligible)
+		private static Type? FindQualifiedType(Assembly[] assemblies, IReadOnlyList<string> candidates, Func<Type, bool> isEligible)
 		{
-			var assemblies = AppDomain.CurrentDomain.GetAssemblies();
 			foreach (string name in candidates)
 			{
 				if (!name.Contains('.')) continue;
@@ -362,6 +359,16 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 					if (match != null && isEligible(match)) return match;
 				}
 			}
+			return null;
+		}
+
+		// Search every qualified candidate before falling back to legacy short names.
+		// Avoid caching application types statically, so unloaded feature assemblies can be collected.
+		private static Type? FindCandidate(IReadOnlyList<string> candidates, Func<Type, bool> isEligible)
+		{
+			var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+			var matchByFullName = FindQualifiedType(assemblies, candidates, isEligible);
+			if (matchByFullName != null) return matchByFullName;
 
 			var names = candidates.Select(name => name[(name.LastIndexOf('.') + 1)..])
 				.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -491,37 +498,7 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 
 				// --- Window → ContentControl 호스팅 ---
 				case Window win:
-					{
-						if (win.Content is FrameworkElement content)
-						{
-							if (resetDataContext)
-							{
-								content.DataContext = null;
-								win.DataContext = null;
-							}
-
-							win.Content = null;
-							var host = new ContentControl
-							{
-								Content = content
-							};
-
-							if (resetDataContext)
-							{
-								host.DataContext = null;
-							}
-
-							MergeResources(host.Resources, win.Resources);
-							return host;
-						}
-
-						resolved = false;
-						return new TextBlock
-						{
-							Text = $"[Window has no Content: {typeName}]",
-							Margin = new Thickness(8)
-						};
-					}
+					return HostWindow(win, typeName, resetDataContext, out resolved);
 
 				// --- 기타 FrameworkElement ---
 				case FrameworkElement fe:
@@ -543,6 +520,25 @@ namespace Dreamine.UI.Wpf.Controls.ViewRegion
 						};
 					}
 			}
+		}
+
+		private static FrameworkElement HostWindow(Window window, string typeName, bool resetDataContext, out bool resolved)
+		{
+			resolved = false;
+			if (window.Content is not FrameworkElement content)
+				return new TextBlock { Text = $"[Window has no Content: {typeName}]", Margin = new Thickness(8) };
+
+			resolved = true;
+			if (resetDataContext)
+			{
+				content.DataContext = null;
+				window.DataContext = null;
+			}
+			window.Content = null;
+			var host = new ContentControl { Content = content };
+			if (resetDataContext) host.DataContext = null;
+			MergeResources(host.Resources, window.Resources);
+			return host;
 		}
 
 		/// <summary>

@@ -10,6 +10,8 @@ namespace Dreamine.UI.Wpf.Controls.Tests;
 
 public sealed partial class ViewLifetimeTests
 {
+    private static readonly string[] ExpectedDesignHints = { "", "unused" };
+
     /// <summary>A design preview can load a private view, preserve names, and resolve its view model.</summary>
     [Fact]
     public Task DesignViewUsesHintsWithoutMutatingDeclarations() => Run(() =>
@@ -23,7 +25,7 @@ public sealed partial class ViewLifetimeTests
         var leaf = Assert.IsType<DesignLeaf>(Current(host));
         Assert.Same(model, leaf.DataContext);
         host.ContentList = new() { "", "unused" };
-        Assert.Equal(new[] { "", "unused" }, host.ContentList);
+        Assert.Equal(ExpectedDesignHints, host.ContentList);
         Assert.Equal(typeName, Assert.Single(host.ContentTypeList));
         Assert.IsType<DesignLeaf>(Current(host));
         host.ContentTypeList = new() { typeof(DesignLeaf).AssemblyQualifiedName! };
@@ -70,7 +72,7 @@ public sealed partial class ViewLifetimeTests
     }
 
     private static UserControl Current(DreamineTabHost host) =>
-        Assert.IsAssignableFrom<UserControl>(Assert.Single(Assert.IsType<Grid>(host.Content).Children.Cast<UIElement>()));
+        Assert.IsType<UserControl>(Assert.Single(Assert.IsType<Grid>(host.Content).Children.Cast<UIElement>()), exactMatch: false);
 
     private static DreamineTabHost Designer()
     {

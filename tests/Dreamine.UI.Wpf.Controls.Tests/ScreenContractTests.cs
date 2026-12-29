@@ -13,6 +13,10 @@ namespace Dreamine.UI.Wpf.Controls.Tests;
 [Collection("WPF resolver")]
 public sealed class ScreenContractTests(WindowSession session)
 {
+    private static readonly string[] ExpectedDialogResults = { "first-OK", "second-OK" };
+    private static readonly string[] DisabledCommandTrace = { "event", "check" };
+    private static readonly string[] EnabledCommandTrace = { "event", "check", "execute" };
+
     private sealed class DialogHost : IDisposable
     {
         private readonly ResourceDictionary resources = Application.Current.Resources;
@@ -73,7 +77,7 @@ public sealed class ScreenContractTests(WindowSession session)
         Queue("two", "second");
         Queue("one", "duplicate");
         await DrainAsync(2);
-        Assert.Equal(new[] { "first-OK", "second-OK" }, results.OrderBy(s => s));
+        Assert.Equal(ExpectedDialogResults, results.OrderBy(s => s));
         Queue("one", "reopened");
         Queue("one", "second-duplicate");
         await DrainAsync(3);
@@ -188,13 +192,13 @@ public sealed class ScreenContractTests(WindowSession session)
         control.Command = new ChoiceCommand(p => { Assert.Same(control, p); seen.Add("check"); return enabled; },
             p => { Assert.Same(control, p); seen.Add("execute"); });
         field.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
-        Assert.Equal(new[] { "event", "check" }, seen);
+        Assert.Equal(DisabledCommandTrace, seen);
         seen.Clear();
         enabled = true;
         foreach (var key in new[] { Key.Space, Key.Enter })
             field.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(field)!, 0, key)
                 { RoutedEvent = Keyboard.KeyDownEvent });
-        Assert.Equal(new[] { "event", "check", "execute" }, seen);
+        Assert.Equal(EnabledCommandTrace, seen);
         return Task.CompletedTask;
     });
 

@@ -964,10 +964,10 @@ namespace Dreamine.UI.Wpf.Controls
         private void ReleaseViews()
         {
             List<Exception>? errors = null;
-            void Release(Action action)
+            static void Release(Action action, ref List<Exception>? failures)
             {
                 try { action(); }
-                catch (Exception error) { (errors ??= new()).Add(error); }
+                catch (Exception error) { (failures ??= new()).Add(error); }
             }
 
             var views = _loadedViews.ToArray();
@@ -982,11 +982,11 @@ namespace Dreamine.UI.Wpf.Controls
             _currentView = null;
             _lastVisibilityState.Clear();
             if (_containerGrid != null)
-                Release(_containerGrid.Children.Clear);
+                Release(_containerGrid.Children.Clear, ref errors);
             foreach (var item in popups)
-                Release(() => _popupManager.Release(item.Name, item.Popup));
+                Release(() => _popupManager.Release(item.Name, item.Popup), ref errors);
             foreach (var info in views)
-                Release(info.Dispose);
+                Release(info.Dispose, ref errors);
             if (errors != null) throw new AggregateException(errors);
         }
 

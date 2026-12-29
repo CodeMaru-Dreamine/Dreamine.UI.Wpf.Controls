@@ -10,6 +10,8 @@ namespace Dreamine.UI.Wpf.Controls.Tests;
 
 public sealed partial class ViewLifetimeTests
 {
+    private static readonly string[] PaletteItems = { "red", "blue" };
+
     /// <summary>Replacing a bound command repeatedly must not multiply input callbacks.</summary>
     [Theory]
     [InlineData("list")]
@@ -118,7 +120,7 @@ public sealed partial class ViewLifetimeTests
     public Task SelectionSnapshotRetainsTheOriginalSelection() => Run(() =>
     {
         var command = new Recorder();
-        var combo = new DreamineComboBox { ItemsSource = new[] { "red", "blue" } };
+        var combo = new DreamineComboBox { ItemsSource = PaletteItems };
         DreamineComboBox.SetCommandTriggerName(combo, "selectionchanged, DropDownClosed");
         DreamineComboBox.SetCommand(combo, command);
         combo.SelectedIndex = 1;

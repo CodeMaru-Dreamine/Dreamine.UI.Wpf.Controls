@@ -15,6 +15,8 @@ public sealed class WpfResolverCollection : ICollectionFixture<WindowSession> { 
 [Collection("WPF resolver")]
 public sealed partial class ViewLifetimeTests(WindowSession session)
 {
+    private static readonly string[] FullVisibilityTrace = { "activate", "shown", "hidden", "deactivate" };
+
     /// <summary>View and transient VM dependencies must both come from the configured resolver.</summary>
     /// <returns>STA completion.</returns>
     [Fact]
@@ -108,7 +110,7 @@ public sealed partial class ViewLifetimeTests(WindowSession session)
         ViewSwitcher.NotifyShown(name);
         ViewSwitcher.NotifyHidden(name);
         Assert.Empty(first.Calls);
-        Assert.Equal(new[] { "activate", "shown", "hidden", "deactivate" }, latest.Calls);
+        Assert.Equal(FullVisibilityTrace, latest.Calls);
     }
 
     /// <summary>Clearing must also close hidden popups and release their owned view models.</summary>
@@ -131,7 +133,14 @@ public sealed partial class ViewLifetimeTests(WindowSession session)
     /// <summary>Detaching the host must release every owned VM even when one fails disposal.</summary>
     /// <returns>STA completion.</returns>
     [Fact]
-    public Task ReleasesOtherViewsWhenOneFails() => Run(() =>
+    public Task ReleasesOtherViewsWhenOneFails() => CheckReleaseFailures(1);
+
+    /// <summary>All failing views report their exceptions after the host attempts every cleanup.</summary>
+    /// <returns>STA completion.</returns>
+    [Fact]
+    public Task ReportsEveryOwnedViewFailureOnce() => CheckReleaseFailures(2);
+
+    private Task CheckReleaseFailures(int failureCount) => Run(() =>
     {
         var tabs = new DreamineTabHost { UseSingletonView = false };
         var service = new WindowService();
@@ -140,9 +149,11 @@ public sealed partial class ViewLifetimeTests(WindowSession session)
         tabs.Items.Add(new DreamineTabHostItem { Content = typeof(TransientView).FullName });
         var live = service.Instances.Where(vm => vm.DisposeCount == 0).ToList();
         Assert.Equal(2, live.Count);
-        live[0].Fail = true;
+        foreach (var model in live.Take(failureCount))
+            model.Fail = true;
         var error = Assert.Throws<AggregateException>(tabs.Dispose);
-        Assert.Single(error.InnerExceptions);
+        Assert.Equal(Enumerable.Repeat("cleanup", failureCount),
+            error.InnerExceptions.Select(failure => Assert.IsType<InvalidOperationException>(failure).Message));
         Assert.All(live, vm => Assert.Equal(1, vm.DisposeCount));
         tabs.Dispose();
         Assert.All(live, vm => Assert.Equal(1, vm.DisposeCount));

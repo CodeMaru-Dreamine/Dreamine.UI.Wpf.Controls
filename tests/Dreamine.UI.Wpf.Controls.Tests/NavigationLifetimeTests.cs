@@ -9,6 +9,8 @@ namespace Dreamine.UI.Wpf.Controls.Tests;
 
 public sealed partial class ViewLifetimeTests
 {
+    private static readonly string[] ShownTrace = { "activate", "shown" };
+
     /// <summary>A popup replacement ends its predecessor, and ordinary hide and show preserve ownership.</summary>
     /// <returns>STA completion.</returns>
     [Fact]
@@ -111,10 +113,10 @@ public sealed partial class ViewLifetimeTests
             switcher.Switch("topic", false);
             switcher.Switch("topic", false);
             Assert.Equal("topic", ViewSwitcher.CurrentPopupName);
-            Assert.Equal(new[] { "activate", "shown" }, observer.Calls);
+            Assert.Equal(ShownTrace, observer.Calls);
             switcher.Switch("main", false);
             switcher.Switch("main", false);
-            Assert.Equal(new[] { "activate", "shown", "hidden", "deactivate" }, observer.Calls);
+            Assert.Equal(FullVisibilityTrace, observer.Calls);
         }
         finally
         {

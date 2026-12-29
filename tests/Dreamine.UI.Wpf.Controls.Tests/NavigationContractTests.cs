@@ -7,6 +7,9 @@ namespace Dreamine.UI.Wpf.Controls.Tests
 {
     public sealed partial class ViewLifetimeTests
     {
+        private static readonly string[] PopupKeys = { "warehouse", "orders" };
+        private static readonly string[] HiddenTrace = { "hidden", "deactivate" };
+
         /// <summary>Closing two open popups must route each visibility callback to its own registered model.</summary>
         [Fact]
         public Task HidesEachOpenPopupUsingItsOwnRegistration() => Run(() =>
@@ -16,7 +19,7 @@ namespace Dreamine.UI.Wpf.Controls.Tests
             var windows = new Dictionary<string, Window>();
             try
             {
-                foreach (var key in new[] { "warehouse", "orders" })
+                foreach (var key in PopupKeys)
                 {
                     var window = new Window
                     {
@@ -41,7 +44,7 @@ namespace Dreamine.UI.Wpf.Controls.Tests
                 Assert.Equal(Visibility.Hidden, home.Visibility);
                 Assert.Equal(Visibility.Visible, cart.Visibility);
                 Assert.All(windows.Values, window => Assert.False(window.IsVisible));
-                Assert.Equal(new[] { "hidden", "deactivate" }, a.Calls);
+                Assert.Equal(HiddenTrace, a.Calls);
                 Assert.Equal(a.Calls.ToArray(), b.Calls.ToArray());
             }
             finally

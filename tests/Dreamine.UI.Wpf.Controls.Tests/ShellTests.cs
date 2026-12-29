@@ -70,6 +70,8 @@ public sealed class WindowSession : IAsyncLifetime
 [Collection("WPF resolver")]
 public sealed class ShellTests(WindowSession session)
 {
+    private static readonly string[] DialogChoices = { "Ok", "Yes", "No", "Cancel" };
+
     private static T HideFromDesktop<T>(T window) where T : Window
     {
         window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -99,8 +101,7 @@ public sealed class ShellTests(WindowSession session)
         Assert.Equal("Review", Assert.IsType<TextBlock>(box.FindName("TxtTitle")).Text);
         Assert.Equal("Continue?", Assert.IsType<TextBlock>(box.FindName("TxtMessage")).Text);
         Assert.Equal(symbol, Assert.IsType<TextBlock>(box.FindName("TxtIcon")).Text);
-        var choices = new[] { "Ok", "Yes", "No", "Cancel" };
-        Assert.Equal(visible.Split(' '), choices.Where(n => ButtonFor(box, n).IsVisible));
+        Assert.Equal(visible.Split(' '), DialogChoices.Where(n => ButtonFor(box, n).IsVisible));
         ButtonFor(box, click).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal(result, box.Result);
         Assert.False(box.IsVisible);

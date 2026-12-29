@@ -15,6 +15,8 @@ namespace Dreamine.UI.Wpf.Controls.Tests;
 
 public sealed partial class ViewLifetimeTests
 {
+    private static readonly int[] ClockBoundaryCases = { 0, 3723, 86399, 3599, 3600 };
+
     /// <summary>Checks the template contract for focus, rollover and formatted hour/minute/second input.</summary>
     [Theory]
     [InlineData("Hour", 3600)]
@@ -29,7 +31,7 @@ public sealed partial class ViewLifetimeTests
         Assert.Same(DreamineTimeSpinner.UpCommand, Part<Button>(clock, "UpButton").Command);
         Assert.Same(DreamineTimeSpinner.DownCommand, Part<Button>(clock, "DownButton").Command);
         FocusPart(Part<TextBox>(clock, field + "Box"));
-        foreach (var start in new[] { 0, 3723, 86399, 3599, 3600 })
+        foreach (var start in ClockBoundaryCases)
         {
             clock.Time = TimeSpan.FromSeconds(start);
             DreamineTimeSpinner.UpCommand.Execute(null, clock);
