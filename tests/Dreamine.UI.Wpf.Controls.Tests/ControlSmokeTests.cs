@@ -6,12 +6,13 @@ using RootControl = global::Dreamine.UI.Wpf.Controls.DreamineTabHost;
 
 namespace Dreamine.UI.Wpf.Controls.Tests;
 
-public sealed class ControlSmokeTests
+[Collection("WPF resolver")]
+public sealed class ControlSmokeTests(WindowSession session)
 {
     [Fact]
-    public void AllPublicFrameworkElements_ConstructAndRoundTripWritableProperties()
+    public Task AllPublicFrameworkElements_ConstructAndRoundTripWritableProperties()
     {
-        RunSta(() =>
+        return RunSta(() =>
         {
             var elementTypes = typeof(RootControl).Assembly
                 .GetTypes()
@@ -138,27 +139,9 @@ public sealed class ControlSmokeTests
         return null;
     }
 
-    private static void RunSta(Action action)
+    private Task RunSta(Action action) => session.Run(() =>
     {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        if (failure is not null)
-        {
-            throw new Xunit.Sdk.XunitException(failure.ToString());
-        }
-    }
+        action();
+        return Task.CompletedTask;
+    });
 }

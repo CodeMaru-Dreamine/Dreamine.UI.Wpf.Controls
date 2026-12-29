@@ -464,20 +464,18 @@ namespace Dreamine.UI.Wpf.Controls
 				// \brief 주 키 엔터는 Return으로 들어오는 경우가 많다.
 				if (ev.Key == Key.Enter || ev.Key == Key.Return)
 				{
-					// \brief Enter/Return 토글 강제
+					ev.Handled = true;
+					if (ev.IsRepeat)
+						return;
+
 					if (d is ToggleButton tb)
 					{
 						bool current = tb.IsChecked == true;
-						tb.IsChecked = !current;
+						tb.SetCurrentValue(ToggleButton.IsCheckedProperty, !current);
 					}
 
-					// \brief 트리거 이름은 "PreviewKeyDown"으로도 쓸 수 있게 한다.
-					// \note 기존 예제는 PreviewKeyUp을 많이 쓰므로 둘 다 호출.
+					// PreviewKeyUp is dispatched only by the matching release.
 					TryExecuteCommand(d, "PreviewKeyDown", ev);
-					TryExecuteCommand(d, "PreviewKeyUp", ev);
-
-					// \brief Enter가 DefaultButton으로 새는게 싫으면 막아라.
-					ev.Handled = true;
 				}
 				else if (ev.Key == Key.Space)
 				{

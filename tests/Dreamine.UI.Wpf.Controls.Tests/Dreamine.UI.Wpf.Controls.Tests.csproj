@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\UI.Wpf.Themes\Dreamine.UI.Wpf.Themes.csproj" />
     <ProjectReference Include="..\..\Dreamine.UI.Wpf.Controls.csproj" />
   </ItemGroup>
 </Project>

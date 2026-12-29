@@ -9,11 +9,11 @@ namespace Dreamine.UI.Wpf.Controls.Tests;
 
 /// <summary>Serializes use of the global resolver.</summary>
 [CollectionDefinition("WPF resolver", DisableParallelization = true)]
-public sealed class WpfResolverCollection { }
+public sealed class WpfResolverCollection : ICollectionFixture<WindowSession> { }
 
 /// <summary>Exercises ownership, navigation and factory errors through public entry points.</summary>
 [Collection("WPF resolver")]
-public sealed partial class ViewLifetimeTests
+public sealed partial class ViewLifetimeTests(WindowSession session)
 {
     /// <summary>View and transient VM dependencies must both come from the configured resolver.</summary>
     /// <returns>STA completion.</returns>
@@ -157,27 +157,13 @@ public sealed partial class ViewLifetimeTests
         public void OnHidden() => Calls.Add("hidden");
     }
 
-    private static Task Run(Action action)
+    private Task Run(Action action) => session.Run(() =>
     {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                DMContainer.Reset();
-                try { action(); }
-                finally { DMContainer.Reset(); }
-                completion.SetResult();
-            }
-            catch (Exception error)
-            {
-                completion.SetException(error);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
+        DMContainer.Reset();
+        try { action(); }
+        finally { DMContainer.Reset(); }
+        return Task.CompletedTask;
+    });
 }
 
 internal sealed class WindowService

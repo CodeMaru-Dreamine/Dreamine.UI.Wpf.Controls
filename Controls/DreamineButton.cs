@@ -1459,7 +1459,13 @@ namespace Dreamine.UI.Wpf.Controls
 		/// </remarks>
 		private static async Task TryExecuteCommandAsync(DependencyObject d, string eventName, RoutedEventArgs eventArgs)
 		{
+			// The dispatcher can recycle this control for a different item before resuming.
+			var command = GetCommand(d);
+			var element = d as FrameworkElement;
+			var context = element?.DataContext;
 			await Task.Yield();
+			if (!ReferenceEquals(command, GetCommand(d)) || !ReferenceEquals(context, element?.DataContext))
+				return;
 
 			var rawTrigger = GetCommandTriggerName(d);
 			if (string.IsNullOrWhiteSpace(rawTrigger))
@@ -1471,11 +1477,8 @@ namespace Dreamine.UI.Wpf.Controls
 				.Where(s => !string.IsNullOrWhiteSpace(s))
 				.ToArray();
 
-			if (triggers.Length > 0 &&
-				!triggers.Contains(eventName, StringComparer.OrdinalIgnoreCase))
+			if (!triggers.Contains(eventName, StringComparer.OrdinalIgnoreCase))
 				return;
-
-			var command = GetCommand(d);
 
 			// Resolve command parameter with a clear priority:
 			// 1) DreamineButton attached CommandParameter.

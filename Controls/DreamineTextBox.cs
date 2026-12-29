@@ -522,6 +522,10 @@ namespace Dreamine.UI.Wpf.Controls
         public static object GetCommandParameter(DependencyObject obj)
             => obj.GetValue(CommandParameterProperty);
 
+        private static readonly DependencyProperty IsHandlersHookedProperty =
+            DependencyProperty.RegisterAttached("IsHandlersHooked", typeof(bool), typeof(DreamineTextBox),
+                new PropertyMetadata(false));
+
         /// <summary>
         /// \if KO
         /// <para>명령 속성이 변경되면 지원되는 입력 및 텍스트 이벤트 처리기를 등록합니다.</para>
@@ -548,16 +552,18 @@ namespace Dreamine.UI.Wpf.Controls
         /// </param>
         /// <remarks>
         /// \if KO
-        /// <para>현재 구현은 변경될 때마다 처리기를 추가하므로 호출 측에서 반복 설정을 피해야 합니다.</para>
+        /// <para>대상마다 처리기를 한 번 연결하고 입력 시 현재 명령을 읽습니다.</para>
         /// \endif
         /// \if EN
-        /// <para>The current implementation adds handlers on every change, so callers should avoid repeated assignments.</para>
+        /// <para>Handlers attach once per target and read the current command on each input.</para>
         /// \endif
         /// </remarks>
         private static void OnCommandChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            if (d is not UIElement element)
+            if (d is not UIElement element || e.NewValue == null || (bool)d.GetValue(IsHandlersHookedProperty))
                 return;
+
+            d.SetValue(IsHandlersHookedProperty, true);
 
             element.AddHandler(UIElement.PreviewMouseUpEvent, new MouseButtonEventHandler((s, args) =>
             {

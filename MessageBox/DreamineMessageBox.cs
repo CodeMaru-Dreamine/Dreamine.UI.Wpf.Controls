@@ -12,187 +12,8 @@ namespace Dreamine.UI.Wpf.Controls.MessageBox
 	/// </summary>
 	public static class DreamineMessageBox
 	{
-		/// <summary>
-		/// \if KO
-		/// <para>같은 내용의 비동기 메시지 상자가 동시에 열리지 않도록 최근 상태를 추적합니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Tracks recent state to prevent identical asynchronous message boxes from being open simultaneously.</para>
-		/// \endif
-		/// </summary>
-		private static class State
-		{
-			/// <summary>
-			/// \if KO
-			/// <para>메시지 상자가 열려 있는지 저장합니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Stores whether a message box is open.</para>
-			/// \endif
-			/// </summary>
-			private static bool _isOpen;
-			/// <summary>
-			/// \if KO
-			/// <para>마지막 메시지 상자 제목입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Stores the last message-box title.</para>
-			/// \endif
-			/// </summary>
-			private static string? _lastTitle;
-			/// <summary>
-			/// \if KO
-			/// <para>마지막 메시지 본문입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Stores the last message text.</para>
-			/// \endif
-			/// </summary>
-			private static string? _lastMessage;
-			/// <summary>
-			/// \if KO
-			/// <para>마지막 아이콘입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Stores the last icon.</para>
-			/// \endif
-			/// </summary>
-			private static MessageBoxImage _lastIcon;
-			/// <summary>
-			/// \if KO
-			/// <para>마지막 버튼 구성입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Stores the last button configuration.</para>
-			/// \endif
-			/// </summary>
-			private static MessageBoxButton _lastButtons;
-
-			/// <summary>
-			/// \if KO
-			/// <para>메시지 상자가 현재 열려 있는지 가져오거나 설정합니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Gets or sets whether a message box is currently open.</para>
-			/// \endif
-			/// </summary>
-			public static bool IsOpen
-			{
-				get => _isOpen;
-				set => _isOpen = value;
-			}
-
-			/// <summary>
-			/// \if KO
-			/// <para>마지막으로 표시한 제목을 가져오거나 설정합니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Gets or sets the last displayed title.</para>
-			/// \endif
-			/// </summary>
-			public static string? LastTitle
-			{
-				get => _lastTitle;
-				set => _lastTitle = value;
-			}
-
-			/// <summary>
-			/// \if KO
-			/// <para>마지막으로 표시한 메시지를 가져오거나 설정합니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Gets or sets the last displayed message.</para>
-			/// \endif
-			/// </summary>
-			public static string? LastMessage
-			{
-				get => _lastMessage;
-				set => _lastMessage = value;
-			}
-
-			/// <summary>
-			/// \if KO
-			/// <para>마지막으로 사용한 아이콘을 가져오거나 설정합니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Gets or sets the last used icon.</para>
-			/// \endif
-			/// </summary>
-			public static MessageBoxImage LastIcon
-			{
-				get => _lastIcon;
-				set => _lastIcon = value;
-			}
-
-			/// <summary>
-			/// \if KO
-			/// <para>마지막으로 사용한 버튼 구성을 가져오거나 설정합니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Gets or sets the last used button configuration.</para>
-			/// \endif
-			/// </summary>
-			public static MessageBoxButton LastButtons
-			{
-				get => _lastButtons;
-				set => _lastButtons = value;
-			}
-
-			/// <summary>
-			/// \if KO
-			/// <para>지정한 내용이 현재 열려 있는 마지막 메시지 상자와 같은지 확인합니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>Determines whether the supplied content matches the last message box that is currently open.</para>
-			/// \endif
-			/// </summary>
-			/// <param name="title">
-			/// \if KO
-			/// <para>비교할 제목입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>The title to compare.</para>
-			/// \endif
-			/// </param>
-			/// <param name="message">
-			/// \if KO
-			/// <para>비교할 메시지입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>The message to compare.</para>
-			/// \endif
-			/// </param>
-			/// <param name="icon">
-			/// \if KO
-			/// <para>비교할 아이콘입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>The icon to compare.</para>
-			/// \endif
-			/// </param>
-			/// <param name="buttons">
-			/// \if KO
-			/// <para>비교할 버튼 구성입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para>The button configuration to compare.</para>
-			/// \endif
-			/// </param>
-			/// <returns>
-			/// \if KO
-			/// <para>열린 메시지 상자와 모든 값이 같으면 <see langword="true"/>입니다.</para>
-			/// \endif
-			/// \if EN
-			/// <para><see langword="true"/> when an open message box matches every value.</para>
-			/// \endif
-			/// </returns>
-			public static bool IsSame(string title, string message, MessageBoxImage icon, MessageBoxButton buttons) =>
-				IsOpen &&
-				LastTitle == title &&
-				LastMessage == message &&
-				LastIcon == icon &&
-				LastButtons == buttons;
-		}
+		// Several different dialogs can be queued or running in nested dispatcher frames.
+		private static readonly HashSet<(string Title, string Message, MessageBoxImage Icon, MessageBoxButton Buttons)> Pending = new();
 
 		/// <summary>
 		/// \if KO
@@ -224,16 +45,6 @@ namespace Dreamine.UI.Wpf.Controls.MessageBox
 				.OfType<Window>()
 				.FirstOrDefault(w => w.IsActive);
 		}
-
-		/// <summary>
-		/// \if KO
-		/// <para>메시지 상자 상태 동기화를 위해 예약된 잠금 개체입니다.</para>
-		/// \endif
-		/// \if EN
-		/// <para>Stores a lock object reserved for message-box state synchronization.</para>
-		/// \endif
-		/// </summary>
-		private static object _lock = new object();
 
 		/// <summary>
 		/// \if KO
@@ -435,33 +246,50 @@ namespace Dreamine.UI.Wpf.Controls.MessageBox
 			Action<MessageBoxResult>? callback = null,
 			MessageBoxResult autoClick = MessageBoxResult.None, int autoClickDelaySeconds = 0, int enableDelaySeconds = 0)
 		{
-			if (State.IsSame(title, message, icon, buttons))
-				return;
-
-			State.IsOpen = true;
-			State.LastTitle = title;
-			State.LastMessage = message;
-			State.LastIcon = icon;
-			State.LastButtons = buttons;
-
-			Application.Current.Dispatcher.BeginInvoke(() =>
+			var dispatcher = Application.Current.Dispatcher;
+			var request = (title, message, icon, buttons);
+			lock (Pending)
 			{
-				try
+				if (!Pending.Add(request))
+					return;
+			}
+
+			bool released = false;
+			void Release()
+			{
+				lock (Pending)
 				{
-					var msgBox = new DreamineMessageBoxWindow(title, message, icon, buttons, autoClick, autoClickDelaySeconds, enableDelaySeconds)
+					// Abort notification and the status check can observe the same cancellation.
+					if (released)
+						return;
+					released = true;
+					Pending.Remove(request);
+				}
+			}
+
+			try
+			{
+				var operation = dispatcher.BeginInvoke(() =>
+				{
+					try
 					{
-						Owner = GetActiveWindow()
-					};
-					msgBox.ShowDialog();
-					callback?.Invoke(msgBox.Result);
-				}
-				finally
-				{
-					State.IsOpen = false;
-					State.LastTitle = null;
-					State.LastMessage = null;
-				}
-			});
+						var result = Show(message, title, buttons, icon, autoClick, autoClickDelaySeconds, enableDelaySeconds);
+						callback?.Invoke(result);
+					}
+					finally
+					{
+						Release();
+					}
+				});
+				operation.Aborted += (_, _) => Release();
+				if (operation.Status == System.Windows.Threading.DispatcherOperationStatus.Aborted)
+					Release();
+			}
+			catch
+			{
+				Release();
+				throw;
+			}
 		}
 	}
 }
